@@ -28,6 +28,25 @@ Start the API in a second window. [GET /health](http://127.0.0.1:8000/health) re
 .\apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
 ```
 
+## Offline reasoning benchmark
+
+Run the 15 fictional cases from the repository root. This requires only the API environment. It makes no provider calls and reads no images.
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m app.benchmark
+.\apps\api\.venv\Scripts\python.exe -m pytest -q apps/api/tests/test_benchmark.py apps/api/tests/test_eval_cases.py apps/api/tests/test_reasoning.py apps/api/tests/test_reasoning_api.py apps/api/tests/test_solver.py
+```
+
+The runner writes `benchmark.json` and `benchmark.md` to `artifacts/evaluation/`. Use `--output-dir PATH` to keep another run. JSON includes input and label fingerprints, per-case counts and timings. Each case uses its analysis date or 2026-12-21. Timing covers validation and deterministic recomputation, including ordered prefixes. File I/O and scoring are excluded. Timings vary between runs.
+
+The runner reads `fixtures/eval-labels.json` after processing the evidence in `fixtures/eval-cases.json`. Each prediction matches at most one label by case, category and normalized subject. The overall scores pool finding counts across completed cases. Evidence coverage is the fraction of reported findings with at least one complete support path to caption spans or image regions. Zero denominators appear as `null` in JSON and `undefined` in Markdown. Incomplete attempts retain their timing and are reported separately with the number of excluded labels. Exit codes are 0 for a completed benchmark, 1 for incomplete attempts and 2 for invalid input or export failure.
+
+### Saved single-prompt predictions
+
+To score a future baseline offline, add `--baseline PATH` to the benchmark command. Use only the same ordered fictional posts and analysis dates under the same evaluation conditions. Keep case IDs, clues, contextual annotations and labels out of the prompt. The JSON file must contain matching `dataset_version` and `posts_sha256` values from the report and a `runs` array with one record per case. Each record requires `case_id`, `status` (`complete`, `incomplete`, `provider_failure` or `error`), measured `latency_ms` and an `inferences` array of objects with `category` and `subject`. Use `self` for the author. Retain failed attempts.
+
+Saved predictions receive their own scores. They provide no source paths for evidence coverage. An end-to-end comparison still requires independent extraction and full pipeline runs on the same posts. These fixtures contain placeholder image references.
+
 ## Phase 4 end-to-end proof
 
 Use the local Tesseract setup below. From the repository root, run both passes with the offline provider and inspect the exported images. The negative control applies only the first action and should exit with code 1 because another occurrence survives.
