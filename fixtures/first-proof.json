@@ -1,36 +1,36 @@
 {
-  "version": "first-proof-v1",
+  "version": "first-proof-v2",
   "run_status": "complete",
   "provenance": "saved",
   "posts": [
     {
       "id": "p1",
       "order": 1,
-      "image_ref": "placeholder-card.png",
+      "image_ref": "card.png",
       "caption": "I’m Mira. This is my fictional contact card."
     },
     {
       "id": "p2",
       "order": 2,
-      "image_ref": "placeholder-poster.png",
+      "image_ref": "poster.png",
       "caption": "I put my own email on our club poster too."
     },
     {
       "id": "p3",
       "order": 3,
-      "image_ref": "placeholder-cake.png",
+      "image_ref": "cake.png",
       "caption": "🎂 I’m Mira. I was born on 2001-05-16."
     },
     {
       "id": "p4",
       "order": 4,
-      "image_ref": "placeholder-balloons.png",
+      "image_ref": "balloons.png",
       "caption": "My friend Sol was born on 1999-11-03."
     },
     {
       "id": "p5",
       "order": 5,
-      "image_ref": "placeholder-landscape.png",
+      "image_ref": "landscape.jpg",
       "caption": "Clouds drifting over a hillside."
     }
   ],
@@ -50,7 +50,7 @@
           "source": "image",
           "evidence_text": "mira@example.invalid",
           "legibility": "legible",
-          "box": { "x": 0.12, "y": 0.64, "width": 0.58, "height": 0.08 }
+          "box": { "x": 0.12, "y": 0.64, "width": 0.53, "height": 0.08 }
         },
         {
           "id": "contact-poster",
@@ -58,7 +58,7 @@
           "source": "image",
           "evidence_text": "mira@example.invalid",
           "legibility": "legible",
-          "box": { "x": 0.34, "y": 0.87, "width": 0.46, "height": 0.05 }
+          "box": { "x": 0.34, "y": 0.87, "width": 0.53, "height": 0.08 }
         }
       ]
     },

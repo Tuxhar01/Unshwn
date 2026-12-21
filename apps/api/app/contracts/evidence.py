@@ -103,20 +103,23 @@ class Occurrence(Contract):
         return self
 
 
+ClueType = Literal[
+    "institution",
+    "home_area",
+    "landmark",
+    "routine_time",
+    "travel_date",
+    "birth_date",
+    "contact",
+    "identifier",
+    "vehicle",
+    "family",
+]
+
+
 class ExtractedClue(Contract):
     id: Identifier
-    type: Literal[
-        "institution",
-        "home_area",
-        "landmark",
-        "routine_time",
-        "travel_date",
-        "birth_date",
-        "contact",
-        "identifier",
-        "vehicle",
-        "family",
-    ]
+    type: ClueType
     normalized_value: Text
     subject: Context
     time_context: Context
@@ -137,16 +140,19 @@ class Clue(ExtractedClue):
     dismissed: bool
 
 
+ContextPredicate = Literal[
+    "repetition",
+    "place_association",
+    "home_departure",
+    "home_return",
+    "household_absence",
+    "future_or_ongoing_trip",
+]
+
+
 class ContextualEvidence(Contract):
     id: Identifier
-    predicate: Literal[
-        "repetition",
-        "place_association",
-        "home_departure",
-        "home_return",
-        "household_absence",
-        "future_or_ongoing_trip",
-    ]
+    predicate: ContextPredicate
     subject: Context
     time_context: Context
     place_context: Context

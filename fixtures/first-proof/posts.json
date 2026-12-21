@@ -1,0 +1,32 @@
+[
+  {
+    "id": "p1",
+    "order": 1,
+    "image_ref": "card.png",
+    "caption": "I’m Mira. This is my fictional contact card."
+  },
+  {
+    "id": "p2",
+    "order": 2,
+    "image_ref": "poster.png",
+    "caption": "I put my own email on our club poster too."
+  },
+  {
+    "id": "p3",
+    "order": 3,
+    "image_ref": "cake.png",
+    "caption": "🎂 I’m Mira. I was born on 2001-05-16."
+  },
+  {
+    "id": "p4",
+    "order": 4,
+    "image_ref": "balloons.png",
+    "caption": "My friend Sol was born on 1999-11-03."
+  },
+  {
+    "id": "p5",
+    "order": 5,
+    "image_ref": "landscape.jpg",
+    "caption": "Clouds drifting over a hillside."
+  }
+]

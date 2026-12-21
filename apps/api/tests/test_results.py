@@ -76,7 +76,7 @@ def test_saved_verification_binds_all_three_versions(comparison):
     with pytest.raises(ValidationError, match="binding"):
         VerificationResult.model_validate(comparison)
     recorded = {
-        "input_version": "first-proof-v1",
+        "input_version": comparison["before"]["version"],
         "edit_version": "two-blurs-v1",
         "output_version": "after-v1",
     }
