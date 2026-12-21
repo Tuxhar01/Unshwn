@@ -22,6 +22,10 @@ def health() -> dict[str, str]:
 def create_app(*, private: bool = False, as_of: date | None = None) -> FastAPI:
     api = FastAPI(title="Unshwn")
     api.get("/health")(health)
+    if private:
+        from app.routes.redaction import router
+
+        api.include_router(router)
     input_type = PublicDemoInput | PrivateRecomputeInput if private else PublicDemoInput
 
     @api.exception_handler(RequestValidationError)

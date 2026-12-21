@@ -1,6 +1,5 @@
 """Local extraction only. The public FastAPI application does not expose this service."""
 
-import re
 from collections.abc import Mapping
 from time import perf_counter
 from typing import Literal
@@ -22,11 +21,10 @@ from app.validation.normalization import resolve_sources, specific_institution
 from .images import InvalidImage, preprocess
 from .ocr import OcrError, OcrResult, recognize
 from .proposals import Rejection, schema_rejection
-from .providers import REQUEST_BUDGET_MS, Provider, ProviderError
+from .providers import MIN_REQUEST_MS, REQUEST_BUDGET_MS, Provider, ProviderError
 
-MIN_RETRY_MS = 2_000
 BATCH_BUDGET_MS = 44_000
-TRANSIENT_RETRY_MS = 8_000
+BATCH_CLEANUP_MS = 1_000
 
 
 class AttemptIssue(Contract):
@@ -34,6 +32,14 @@ class AttemptIssue(Contract):
     category: str
     field: str
     reason: str
+    timeout_ms: int = Field(ge=MIN_REQUEST_MS, le=REQUEST_BUDGET_MS)
+    batch_remaining_ms: int = Field(ge=MIN_REQUEST_MS)
+    duration_ms: int = Field(ge=0)
+    http_status: int | None = None
+    exception_class: str | None = None
+    provider_code: int | None = None
+    provider_status: str | None = None
+    provider_reason: str | None = None
     retry: Literal[
         "validation", "transient", "exhausted", "budget_exhausted", "not_retryable"
     ]
@@ -77,6 +83,15 @@ def _remaining(deadline: float) -> int:
     return max(0, int((deadline - perf_counter()) * 1000))
 
 
+def _request_timeout(remaining_ms: int) -> int | None:
+    usable_ms = remaining_ms - BATCH_CLEANUP_MS
+    if usable_ms < MIN_REQUEST_MS:
+        return None
+    # The SDK rounds X-Server-Timeout up to whole seconds. Keep that deadline
+    # inside the usable budget too.
+    return min(REQUEST_BUDGET_MS, usable_ms // 1000 * 1000)
+
+
 def _record_result(
     run: PostRun, result: ExtractionResult, visuals: list[ExtractedClue]
 ) -> None:
@@ -109,25 +124,6 @@ def _record_result(
     run.status = "complete"
 
 
-def _provider_issue(exc: TimeoutError | ProviderError) -> Rejection:
-    if isinstance(exc, TimeoutError):
-        return Rejection("provider_timeout", "$", "transport_timeout")
-    category = (
-        str(exc)
-        if str(exc) in {"provider_timeout", "quota_exhausted"}
-        else "provider_failed"
-    )
-    reason = (
-        exc.reason
-        if re.fullmatch(
-            r"http_[45][0-9]{2}|transport_timeout|api_error|incomplete_response",
-            exc.reason,
-        )
-        else "provider_failed"
-    )
-    return Rejection(category, "$", reason)
-
-
 def _request(
     run: PostRun,
     post: Post,
@@ -136,25 +132,34 @@ def _request(
     provider: Provider,
     deadline: float,
 ) -> None:
-    start = perf_counter()
-    remaining = min(REQUEST_BUDGET_MS, _remaining(deadline))
-    if remaining < MIN_RETRY_MS:
-        run.error = "batch_budget_exhausted"
-        return
     retry_hint = ""
-    # Validation and transport failures share one retry slot. A timeout can
-    # consume the entire initial request budget, so use only spare batch time.
+    # Validation and transport failures share one retry slot and batch deadline.
     for attempt in (1, 2):
+        attempt_start = perf_counter()
+        available = _remaining(deadline)
+        timeout_ms = _request_timeout(available)
+        if timeout_ms is None:
+            if run.issues:
+                run.issues[-1].retry = "budget_exhausted"
+            else:
+                run.error = "batch_budget_exhausted"
+            return
         run.attempts = attempt
         error = "invalid_extraction"
+        failure = None
         try:
             raw = provider.extract(
-                post, png, ocr, timeout_ms=remaining, retry_hint=retry_hint
+                post, png, ocr, timeout_ms=timeout_ms, retry_hint=retry_hint
             )
             result, tentative = validate_extraction(raw, post, ocr)
         except (TimeoutError, ProviderError) as exc:
-            issue = _provider_issue(exc)
-            error = issue.category
+            if isinstance(exc, TimeoutError):
+                failure = ProviderError("provider_timeout", "transport_timeout")
+                failure.exception_class = "TimeoutError"
+            else:
+                failure = exc
+            error = str(failure)
+            issue = Rejection(failure.category, "$", failure.reason)
         except Rejection as exc:
             issue = exc
         except ValidationError as exc:
@@ -165,26 +170,22 @@ def _request(
             if not _remaining(deadline):
                 run.error = "batch_budget_exhausted"
                 return
+            run.error = None
             _record_result(run, result, tentative)
             return
 
-        remaining = _remaining(deadline)
+        run.error = error
         if error == "provider_timeout":
-            remaining = min(remaining, TRANSIENT_RETRY_MS)
             retry = "transient"
         elif error == "invalid_extraction":
-            remaining = min(remaining, REQUEST_BUDGET_MS - _elapsed(start))
             retry = "validation"
             retry_hint = (
                 f"\nCorrect this validation issue: {issue.field} ({issue.reason})."
             )
         else:
             retry = "not_retryable"
-        if retry != "not_retryable":
-            if attempt == 2:
-                retry = "exhausted"
-            elif remaining < MIN_RETRY_MS:
-                retry = "budget_exhausted"
+        if retry != "not_retryable" and attempt == 2:
+            retry = "exhausted"
         run.issues.append(
             AttemptIssue(
                 attempt=attempt,
@@ -192,21 +193,33 @@ def _request(
                 field=issue.field,
                 reason=issue.reason,
                 retry=retry,
+                timeout_ms=timeout_ms,
+                batch_remaining_ms=available,
+                duration_ms=_elapsed(attempt_start),
+                http_status=failure.http_status if failure else None,
+                exception_class=failure.exception_class if failure else None,
+                provider_code=failure.provider_code if failure else None,
+                provider_status=failure.provider_status if failure else None,
+                provider_reason=failure.provider_reason if failure else None,
             )
         )
         if retry not in {"validation", "transient"}:
-            run.error = error
             return
 
 
 def _extract_one(
-    post: Post, data: bytes, provider: Provider, *, deadline: float | None = None
+    post: Post,
+    data: bytes,
+    provider: Provider,
+    *,
+    deadline: float | None = None,
+    ocr_results: dict[str, OcrResult] | None = None,
 ) -> PostRun:
     run = PostRun(post_id=post.id)
     start = perf_counter()
     if deadline is None:
         deadline = start + BATCH_BUDGET_MS / 1000
-    if _remaining(deadline) < MIN_RETRY_MS:
+    if _request_timeout(_remaining(deadline)) is None:
         run.error = "batch_budget_exhausted"
         return run
     try:
@@ -214,10 +227,12 @@ def _extract_one(
         run.width, run.height = image.width, image.height
         run.gps_present = image.gps_present
         remaining = _remaining(deadline)
-        if remaining < MIN_RETRY_MS:
+        if _request_timeout(remaining) is None:
             run.error = "batch_budget_exhausted"
             return run
-        ocr = recognize(image, timeout=remaining / 1000)
+        ocr = recognize(image, timeout=(remaining - BATCH_CLEANUP_MS) / 1000)
+        if ocr_results is not None:
+            ocr_results[post.id] = ocr
         run.ocr_status = ocr.status
         if ocr.status == "low_quality":
             run.error = "ocr_low_quality"
@@ -244,6 +259,7 @@ def extract_batch(
     provider: Provider,
     *,
     diagnostic_ids: set[str] | None = None,
+    ocr_results: dict[str, OcrResult] | None = None,
 ) -> ExtractionReport:
     start = perf_counter()
     deadline = start + BATCH_BUDGET_MS / 1000
@@ -259,7 +275,11 @@ def extract_batch(
             run = PostRun(post_id=post.id, error="quota_exhausted")
         else:
             run = _extract_one(
-                post, images.get(post.image_ref, b""), provider, deadline=deadline
+                post,
+                images.get(post.image_ref, b""),
+                provider,
+                deadline=deadline,
+                ocr_results=ocr_results,
             )
             quota_exhausted = run.error == "quota_exhausted"
         runs.append(run)

@@ -1,6 +1,6 @@
 # Unshwn
 
-Phase 3 adds deterministic reasoning and simulated intervention plans on validated fictional evidence. The public API runs offline. No public upload or model route is enabled.
+Phase 4 adds local image and caption edits and fresh re-analysis of the approved fictional example. The public API runs offline. No public upload or model route is enabled.
 
 ## Setup
 
@@ -27,6 +27,38 @@ Start the API in a second window. [GET /health](http://127.0.0.1:8000/health) re
 ```powershell
 .\apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
 ```
+
+## Phase 4 end-to-end proof
+
+Use the local Tesseract setup below. From the repository root, run both passes with the offline provider and inspect the exported images. The negative control applies only the first action and should exit with code 1 because another occurrence survives.
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m app.verification --confirm-fictional --save
+.\apps\api\.venv\Scripts\python.exe -m app.verification --confirm-fictional --first-action-only
+```
+
+Each run checks the original fingerprint, extracts the complete batch, computes a plan and applies compatible actions to copies. Padded blur masks use upright original coordinates before the retained crop. Caption cuts run from right to left in Unicode code points. The service reconstructs the derivative from the approved originals and checks the action version before a second independent extraction. Only post ID, cleaned pixels, caption and newly computed OCR go to the provider. Fresh full-image and region OCR, remaining support paths and normalized subject and finding comparisons can block verification. Missing posts, failed reads or lost unrelated evidence leave the check incomplete.
+
+The CLI reports provider, timing, attempts, safe issue codes, affected posts, OCR status, exposure and removed, remaining and new finding IDs. Exit code 0 means the targeted check passed, 1 means failed or incomplete, and 2 means a configuration, input or export error. An `offline_mock_passed` result uses real Pillow and Tesseract with the mock extractor. Only a successful two-pass Gemini run reports `live_verified`. This checks the targeted finding only. A blur does not guarantee that text is irrecoverable.
+
+With `--save`, a successful run writes metadata-free PNGs to `artifacts/phase4/<provider>/<receipt-prefix>/before/` and `after/` by post ID. The adjacent `record.json` contains validated fictional evidence, findings, edits, provider and verification provenance. Git ignores the exports. To replay, pin the CLI receipt and input, edit and output versions in trusted server configuration. Pass those to `app.verification.artifacts.replay(directory, receipt=..., expected=SavedRun(...))`. A changed selection, record or image invalidates replay. Saved checks retain the provider label and are never fresh runs.
+
+### Controlled live proof
+
+Follow the Gemini eligibility and private key setup below. Use only the approved synthetic fixture. Expect ten provider requests for two complete five-post passes. Each post can use one shared validation or timeout retry, for at most twenty requests total. Each pass has its own 44-second budget. Local region checks do not call Gemini. The command never substitutes mock results on failure.
+
+```powershell
+$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
+try {
+    .\apps\api\.venv\Scripts\python.exe -m app.verification --confirm-fictional --live --save
+} finally {
+    $env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
+}
+```
+
+### Private image export
+
+Only `create_app(private=True)` registers `POST /redact`. Send the exact bundled image bytes in the body with `confirm_fictional=true`, the approved `post_id`, `kind=blur` or `kind=crop` and normalized `x`, `y`, `width`, `height` query parameters. A crop specifies the rectangle to retain. The endpoint returns a flattened PNG with caching disabled. It cannot submit a derivative for verification. The local proof regenerates edits itself.
 
 ## Phase 3 offline demonstration
 
@@ -80,7 +112,7 @@ Review the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [avail
 
 Gemini returns one observation per occurrence and links facts by zero-based index. Python assigns IDs, derives values from exact quotes and computes half-open caption spans. Absent and ambiguous quotes fail validation. The application checks every result against the canonical contracts and original sources. Empty OCR does not prevent caption extraction.
 
-SDK retries and automatic continuation are disabled. A 44-second batch budget includes preprocessing and OCR, leaving a margin for the 45-second target. Each post starts with up to 15 seconds and gets at most one retry. Invalid output uses the remainder of those 15 seconds for a correction. Transport timeouts and HTTP 408 or 504 can use up to 8 seconds of remaining batch time for recovery. Requests require at least 2 seconds of available budget. Quota exhaustion stops further requests. SDK and subprocess overhead can extend wall-clock time beyond a timeout.
+SDK retries and automatic continuation are disabled. The 44-second extraction budget includes preprocessing and OCR and reserves one second for cleanup. Each post gets at most one retry for invalid output, a transport timeout, HTTP 408 or HTTP 504. Both attempts target 15 seconds. When less time is available, the timeout rounds down to whole seconds after the cleanup reserve. With less than 11 seconds remaining, extraction skips the request and reports the post as incomplete. HTTP 400 errors, including short deadline rejections, are never retried. Quota exhaustion stops further requests. SDK and subprocess overhead can extend wall-clock time beyond a timeout.
 
 The default [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) supports images and structured JSON. Google lists [free-tier pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite). Check your project's [active limits](https://aistudio.google.com/rate-limit) before running.
 

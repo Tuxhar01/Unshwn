@@ -4,6 +4,7 @@
 !.env.example
 *.log
 uploads/
+/artifacts/phase4/
 
 # Web
 node_modules/

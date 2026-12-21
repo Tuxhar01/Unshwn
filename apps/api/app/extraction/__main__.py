@@ -36,16 +36,28 @@ def load_fixture(
     return batch, images
 
 
-def live_provider(
-    batch: PrivateDevelopmentInput, images: dict[str, bytes]
-) -> GeminiProvider:
-    # Check the entire in-memory batch before loading configuration or sending post one.
+def fingerprint(batch: PrivateDevelopmentInput, images: dict[str, bytes]) -> str:
     digest = sha256()
     for post in batch.posts:
         digest.update(post.model_dump_json().encode("utf-8"))
         digest.update(sha256(images.get(post.image_ref, b"")).digest())
-    if digest.hexdigest() != APPROVED_INPUT:
+    return digest.hexdigest()
+
+
+def require_approved(batch: PrivateDevelopmentInput, images: dict[str, bytes]) -> None:
+    if (
+        batch.fictional_authorized is not True
+        or set(images) != {p.image_ref for p in batch.posts}
+        or fingerprint(batch, images) != APPROVED_INPUT
+    ):
         raise ProviderError("unapproved_fixture")
+
+
+def live_provider(
+    batch: PrivateDevelopmentInput, images: dict[str, bytes]
+) -> GeminiProvider:
+    # Check the entire in-memory batch before loading configuration or sending post one.
+    require_approved(batch, images)
 
     from dotenv import dotenv_values
 

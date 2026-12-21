@@ -10,26 +10,33 @@ import httpx2
 import pytest
 from google import genai
 from google.genai import errors, types
-from google.genai._api_client import BaseApiClient
+from google.genai._api_client import BaseApiClient, HttpResponse
 from PIL import Image
 
 from app.contracts import BoundingBox, Post
 from app.extraction import __main__ as cli
 from app.extraction import service
 from app.extraction.__main__ import API_ENV, live_provider, load_fixture
+from app.extraction.images import preprocess
 from app.extraction.ocr import OcrResult, Word
+from app.extraction.proposals import Proposal
 from app.extraction.providers import GeminiProvider, ProviderError
+from app.verification import service as verification
 
 
 @pytest.fixture
-def transport(monkeypatch):
-    request = Mock()
-    monkeypatch.setattr(BaseApiClient, "request", request)
+def fake_settings(monkeypatch):
     monkeypatch.setenv("UNSHWN_ENABLE_LIVE_GEMINI", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test-only-placeholder")
     monkeypatch.setenv("GEMINI_MODEL", "mock-model")
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_GENAI_USE_VERTEXAI", raising=False)
+
+
+@pytest.fixture
+def transport(monkeypatch, fake_settings):
+    request = Mock()
+    monkeypatch.setattr(BaseApiClient, "request", request)
     return request
 
 
@@ -114,7 +121,7 @@ def test_single_post_structured_request_keeps_instructions_in_data(
     assert transport.call_count == 2
     options = client.call_args.kwargs["http_options"]
     assert client.call_args_list[0].kwargs["http_options"].timeout == 15_000
-    assert 2000 <= options.timeout <= 15_000 and options.retry_options.attempts == 1
+    assert options.timeout == 15_000 and options.retry_options.attempts == 1
     for call in transport.call_args_list:
         method, path, body = call.args[:3]
         assert method == "post" and "mock-model" in path
@@ -123,7 +130,9 @@ def test_single_post_structured_request_keeps_instructions_in_data(
         data = json.loads(text["text"])
         assert set(data) == {"post_id", "caption", "ocr"}
         assert data["caption"] == attack and data["ocr"][0]["text"] == "override"
-        assert b"private-artist" not in base64.b64decode(image["inlineData"]["data"])
+        assert b"private-artist" not in base64.urlsafe_b64decode(
+            image["inlineData"]["data"]
+        )
         instruction = body["systemInstruction"]["parts"][0]["text"]
         assert "untrusted" in instruction and attack not in instruction
         config = body["generationConfig"]
@@ -178,8 +187,10 @@ def test_service_sanitizes_failures_and_stops_on_quota(
 def test_truncated_provider_response_is_not_a_clean_run(transport):
     post = Post(id="p1", order=1, caption="", image_ref="a.png")
     transport.return_value = response('{"post_id":"p1","clues":[]}', "MAX_TOKENS")
-    with pytest.raises(ProviderError, match="provider_failed"):
+    with pytest.raises(ProviderError, match="provider_failed") as caught:
         GeminiProvider().extract(post, b"mock", OcrResult("empty", ()))
+    assert caught.value.category == "incomplete_response"
+    assert caught.value.reason == "max_tokens"
     assert transport.call_count == 1
 
 
@@ -248,24 +259,29 @@ def test_five_posts_consolidate_after_late_gateway_timeout(transport, monkeypatc
     def request(*args, **kwargs):
         nonlocal clock
         if transport.call_count <= 4:
-            clock += 11.819 / 4
+            clock += 10.648 / 4
             return response(json.dumps(replies[transport.call_count - 1]))
         if transport.call_count == 5:
-            clock += 15.355
-            raise errors.ServerError(504, {"error": {"message": "private"}})
+            clock += 15
+            raise errors.ServerError(
+                504, {"error": {"status": "DEADLINE_EXCEEDED", "message": "private"}}
+            )
+        assert service._remaining(44.0) == 18_352
         clock += 3
         return response('{"clues":[],"contextual_evidence":[]}')
 
     transport.side_effect = request
     with patch.object(genai, "Client", wraps=genai.Client) as client:
         report = service.extract_batch(batch, images, GeminiProvider())
-    assert report.status == "complete" and report.duration_ms == 30_174
+    assert report.status == "complete" and report.duration_ms == 28_648
     assert transport.call_count == 6
-    options = client.call_args.kwargs["http_options"]
-    assert options.timeout == 8000 and options.retry_options.attempts == 1
+    for call in client.call_args_list[-2:]:
+        options = call.kwargs["http_options"]
+        assert options.timeout == 15_000 and options.retry_options.attempts == 1
     first, second, own, other, last = report.posts
     assert last.attempts == 2 and last.error is None and last.ocr_status == "empty"
     assert [(i.reason, i.retry) for i in last.issues] == [("http_504", "transient")]
+    assert last.issues[0].provider_status == "DEADLINE_EXCEEDED"
     contact, birthday, friend = report.evidence.clues
     assert contact.subject == birthday.subject == "self" and friend.subject == "Sol"
     assert [p.result.clues[0].subject for p in (first, second)] == ["Mira", "self"]
@@ -309,7 +325,7 @@ def test_batch_deadline_caps_attempt_and_stops_timeout_recovery(transport, monke
     def request(*args, **kwargs):
         nonlocal clock
         if transport.call_count <= 3:
-            clock += 13
+            clock += 10
             return response('{"clues":[],"contextual_evidence":[]}')
         clock += 4
         raise httpx2.ReadTimeout("private")
@@ -318,9 +334,9 @@ def test_batch_deadline_caps_attempt_and_stops_timeout_recovery(transport, monke
     with patch.object(genai, "Client", wraps=genai.Client) as client:
         report = service.extract_batch(batch, images, GeminiProvider())
     assert report.status == "incomplete" and report.evidence is None
-    assert report.duration_ms == 43_000 and transport.call_count == 4
-    assert client.call_args.kwargs["http_options"].timeout == 5000
-    assert recognize.call_count == 4 and recognize.call_args.kwargs["timeout"] == 5
+    assert report.duration_ms == 34_000 and transport.call_count == 4
+    assert client.call_args.kwargs["http_options"].timeout == 13_000
+    assert recognize.call_count == 4 and recognize.call_args.kwargs["timeout"] == 13
     failed, skipped = report.posts[-2:]
     assert failed.error == "provider_timeout" and failed.attempts == 1
     assert failed.issues[0].retry == "budget_exhausted"
@@ -518,10 +534,12 @@ def test_validation_retry_uses_remaining_budget_and_shares_the_timeout_retry_slo
     transport.side_effect = request
     with patch.object(genai, "Client", wraps=genai.Client) as client:
         first = service._extract_one(post, image, GeminiProvider())
-        second = service._extract_one(post, image, GeminiProvider())
+        second = service._extract_one(
+            post, image, GeminiProvider(), deadline=clock + 24
+        )
     assert [call.kwargs["http_options"].timeout for call in client.call_args_list] == [
         15000,
-        10800,
+        15000,
         15000,
     ]
     assert first.error == "provider_timeout" and first.attempts == 2
@@ -608,3 +626,296 @@ def test_diagnostic_timeout_and_invalid_answer_stay_incomplete(
     assert mismatch["clue_count"] is None
     assert success["status"] == "complete" and success["clue_count"] == 0
     assert transport.call_count == 5
+
+
+def test_original_pass_and_standalone_use_identical_sdk_requests(
+    fake_settings, monkeypatch, capsys
+):
+    """Exercise SDK request building and retry policy, replacing the actual send."""
+    batch, images = load_fixture(confirmed=True)
+    expected = {
+        p.id: preprocess(images[p.image_ref], p.image_ref).png for p in batch.posts
+    }
+    calls = []
+    word = Word(
+        "example@demo.invalid",
+        BoundingBox(x=0.1, y=0.1, width=0.3, height=0.1),
+        (1, 1, 1),
+    )
+    readings = [OcrResult("ok", (word,))] * 2 + [OcrResult("empty", ())] * 3
+    monkeypatch.setattr(service, "recognize", Mock(side_effect=readings * 2))
+    monkeypatch.setattr(service, "perf_counter", lambda: 0.0)
+
+    def send(self, request, stream=False):
+        body = request.data
+        text, image = body["contents"][0]["parts"]
+        payload = json.loads(text["text"])
+        post_id = payload["post_id"]
+        assert set(payload) == {"post_id", "caption", "ocr"}
+        blob = image["inlineData"]
+        assert blob.get("mime_type", blob.get("mimeType")) == "image/png"
+        assert blob["data"] == base64.urlsafe_b64encode(expected[post_id]).decode(
+            "ascii"
+        )
+        assert (
+            body["generationConfig"]["responseJsonSchema"]
+            == Proposal.model_json_schema()
+        )
+        calls.append(
+            (post_id, request.timeout, request.headers["X-Server-Timeout"], body)
+        )
+        # Illustrative failure classes, not an attribution of the original live errors.
+        if post_id == "p1":
+            raise httpx2.ConnectError("confidential proxy URL")
+        if post_id == "p2":
+            raise errors.ServerError(
+                503, {"error": {"status": "UNAVAILABLE", "message": "confidential"}}
+            )
+        if post_id == "p5":
+            if calls[-2][0] != "p5":
+                raise httpx2.ReadTimeout("confidential timeout")
+            errors.APIError.raise_for_response(
+                httpx2.Response(
+                    400,
+                    json={
+                        "error": {
+                            "code": 400,
+                            "status": "INVALID_ARGUMENT",
+                            "message": "confidential body",
+                        }
+                    },
+                )
+            )
+        return HttpResponse(
+            {}, [response('{"clues":[],"contextual_evidence":[]}').body]
+        )
+
+    monkeypatch.setattr(BaseApiClient, "_request_once", send)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "extract",
+            "--confirm-fictional",
+            "--live",
+            "--diagnose",
+            *(p.id for p in batch.posts),
+        ],
+    )
+    with patch("dotenv.dotenv_values", return_value={}):
+        assert cli.main() == 1
+        standalone = json.loads(capsys.readouterr().out)
+        run = verification.run(confirmed=True, live=True)
+    assert len(calls) == 12 and calls[:6] == calls[6:]
+    assert [(pid, seconds, header) for pid, seconds, header, _ in calls[:6]] == [
+        *((p.id, 15, "15") for p in batch.posts),
+        ("p5", 15, "15"),
+    ]
+    assert calls[4][3] == calls[5][3]
+    assert run.result.status == "incomplete" and not run.result.fix.verified
+    assert run.reasons == ["original_extraction_incomplete"]
+    assert not run.result.fix.actions and run.result.after.exposure_level is None
+    diagnostics = run.diagnostics()
+    (original,) = diagnostics["passes"]
+    assert [p["issues"] for p in original["posts"]] == [
+        p["issues"] for p in standalone["posts"]
+    ]
+    p1, p2, p3, p4, p5 = original["posts"]
+    assert p1["issues"][0]["exception_class"] == "ConnectError"
+    assert p1["issues"][0]["category"] == "transport_error"
+    assert (
+        p2["issues"][0]["http_status"] == 503
+        and p2["issues"][0]["provider_status"] == "UNAVAILABLE"
+    )
+    assert p3["status"] == p4["status"] == "complete"
+    timeout, rejected = p5["issues"]
+    assert (
+        timeout["reason"],
+        timeout["exception_class"],
+        timeout["timeout_ms"],
+        timeout["retry"],
+    ) == ("transport_timeout", "ReadTimeout", 15000, "transient")
+    assert timeout["http_status"] is None
+    assert (
+        rejected["category"],
+        rejected["http_status"],
+        rejected["exception_class"],
+    ) == ("invalid_request", 400, "ClientError")
+    assert (
+        rejected["provider_code"] == 400
+        and rejected["provider_status"] == "INVALID_ARGUMENT"
+    )
+    assert rejected["timeout_ms"] == 15_000 and rejected["retry"] == "not_retryable"
+    for secret in [
+        "confidential",
+        "test-only-placeholder",
+        word.text,
+        *(p.caption for p in batch.posts),
+    ]:
+        assert secret not in json.dumps(diagnostics, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    ("message", "category"),
+    [
+        (
+            "Manually set deadline 8s is too short. Minimum allowed deadline is 10s.",
+            "deadline_too_short",
+        ),
+        (
+            json.dumps({"error": {"message": "Minimum allowed deadline is 10s."}}),
+            "deadline_too_short",
+        ),
+        ("Invalid argument in deadline field.", "invalid_request"),
+    ],
+)
+def test_http_400_is_sanitized_and_never_retried(
+    transport, caption_case, message, category
+):
+    post, image = caption_case
+    transport.side_effect = errors.ClientError(
+        400, {"error": {"status": "INVALID_ARGUMENT", "message": f"{message} private"}}
+    )
+    run = service._extract_one(post, image, GeminiProvider())
+    (issue,) = run.issues
+    assert run.status == "incomplete" and run.result is None
+    assert run.attempts == transport.call_count == 1
+    assert (issue.category, issue.reason, issue.retry) == (
+        category,
+        "http_400",
+        "not_retryable",
+    )
+    assert issue.http_status == 400 and issue.provider_status == "INVALID_ARGUMENT"
+    assert (
+        "private" not in run.model_dump_json() and message not in run.model_dump_json()
+    )
+
+
+def test_provider_details_are_bounded_and_allowlisted(transport, caption_case):
+    post, image = caption_case
+    payload = {
+        "error": {
+            "code": 7,
+            "status": "PERMISSION_DENIED",
+            "message": "private",
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                    "reason": "API_KEY_SERVICE_BLOCKED",
+                    "metadata": {"secret": "private"},
+                }
+            ],
+        }
+    }
+    transport.side_effect = errors.ClientError(403, payload)
+    run = service._extract_one(post, image, GeminiProvider())
+    (issue,) = run.issues
+    assert (
+        issue.http_status,
+        issue.provider_code,
+        issue.provider_status,
+        issue.provider_reason,
+    ) == (403, 7, "PERMISSION_DENIED", "API_KEY_SERVICE_BLOCKED")
+    assert "private" not in run.model_dump_json()
+    payload["error"].update(status="PRIVATE_IDENTIFIER", code=True)
+    payload["error"]["details"][0]["reason"] = "PRIVATE_IDENTIFIER"
+    transport.side_effect = errors.ClientError(403, payload)
+    run = service._extract_one(post, image, GeminiProvider())
+    (issue,) = run.issues
+    assert (
+        issue.provider_code == 403
+        and issue.provider_status is issue.provider_reason is None
+    )
+    assert "PRIVATE_IDENTIFIER" not in run.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("exception", "category", "name"),
+    [
+        (
+            errors.UnknownApiResponseError("private raw response"),
+            "malformed_response",
+            "UnknownApiResponseError",
+        ),
+        (ValueError("private body"), "sdk_error", "ValueError"),
+        (
+            httpx2.RemoteProtocolError("private URL"),
+            "transport_error",
+            "RemoteProtocolError",
+        ),
+        (
+            errors.APIError(0, {"error": {"code": ["private"]}}),
+            "provider_api_error",
+            "APIError",
+        ),
+    ],
+)
+def test_sdk_failures_do_not_echo_messages_or_malformed_codes(
+    transport, caption_case, exception, category, name
+):
+    post, image = caption_case
+    transport.side_effect = exception
+    run = service._extract_one(post, image, GeminiProvider())
+    (issue,) = run.issues
+    assert run.status == "incomplete" and issue.retry == "not_retryable"
+    assert (issue.category, issue.exception_class) == (category, name)
+    assert issue.http_status is issue.provider_code is None
+    assert "private" not in run.model_dump_json()
+
+
+def test_timeout_floor_is_checked_against_real_remaining_batch_time(
+    transport, caption_case, monkeypatch
+):
+    post, image = caption_case
+    clock = 0.0
+    monkeypatch.setattr(service, "perf_counter", lambda: clock)
+
+    def timeout(*args, **kwargs):
+        nonlocal clock
+        clock += 1
+        raise httpx2.ReadTimeout("private")
+
+    transport.side_effect = timeout
+    skipped = service._extract_one(post, image, GeminiProvider(), deadline=10.999)
+    assert skipped.attempts == 0 and skipped.error == "batch_budget_exhausted"
+    short = service._extract_one(post, image, GeminiProvider(), deadline=11.999)
+    assert short.attempts == 1 and short.issues[0].retry == "budget_exhausted"
+    assert short.issues[0].timeout_ms == 10_000
+    boundary = service._extract_one(post, image, GeminiProvider(), deadline=clock + 12)
+    assert [issue.timeout_ms for issue in boundary.issues] == [11_000, 10_000]
+    assert boundary.issues[1].batch_remaining_ms == 11_000
+    assert boundary.issues[1].retry == "exhausted" and transport.call_count == 3
+    assert short.error == boundary.error == "provider_timeout"
+
+
+def test_invalid_timeout_never_reaches_sdk(transport, caption_case):
+    post, _ = caption_case
+    with patch.object(genai, "Client") as client:
+        for timeout in (0, -1, True, 1.5, 8_000, 9_999, 15_001):
+            with pytest.raises(ProviderError) as caught:
+                GeminiProvider().extract(
+                    post, b"mock", OcrResult("empty", ()), timeout_ms=timeout
+                )
+            assert caught.value.reason == "invalid_timeout"
+    client.assert_not_called()
+    transport.assert_not_called()
+
+
+def test_validation_retry_does_not_round_a_short_budget_up(
+    transport, caption_case, monkeypatch
+):
+    post, image = caption_case
+    clock = 0.0
+    monkeypatch.setattr(service, "perf_counter", lambda: clock)
+
+    def invalid(*args, **kwargs):
+        nonlocal clock
+        clock += 13.0004
+        return response("invalid JSON")
+
+    transport.side_effect = invalid
+    run = service._extract_one(post, image, GeminiProvider(), deadline=24)
+    assert run.attempts == transport.call_count == 1
+    assert (
+        run.error == "invalid_extraction" and run.issues[0].retry == "budget_exhausted"
+    )

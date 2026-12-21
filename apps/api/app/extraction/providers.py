@@ -9,18 +9,12 @@ from typing import Protocol
 from app.contracts import ExtractionResult, Post
 from app.validation.normalization import explicit_ownership
 
+from .failures import ProviderError
 from .ocr import OcrResult
 from .proposals import Proposal, Rejection, parse_proposal
 
 REQUEST_BUDGET_MS = 15_000
-
-
-class ProviderError(Exception):
-    """Only fixed public error codes cross the provider boundary."""
-
-    def __init__(self, code: str, reason: str = "provider_failed"):
-        super().__init__(code)
-        self.reason = reason
+MIN_REQUEST_MS = 10_000
 
 
 class Provider(Protocol):
@@ -141,6 +135,12 @@ class GeminiProvider:
         timeout_ms: int = REQUEST_BUDGET_MS,
         retry_hint: str = "",
     ) -> ExtractionResult:
+        # HttpOptions.timeout also sets Gemini's server deadline.
+        if (
+            type(timeout_ms) is not int
+            or not MIN_REQUEST_MS <= timeout_ms <= REQUEST_BUDGET_MS
+        ):
+            raise ProviderError("provider_failed", "invalid_timeout")
         # The public app and offline command do not import or initialize the SDK.
         import httpx2
         from google import genai
@@ -175,11 +175,24 @@ class GeminiProvider:
                         max_output_tokens=4096,
                     ),
                 )
-                if (
-                    not response.candidates
-                    or response.candidates[0].finish_reason != types.FinishReason.STOP
-                ):
-                    raise ProviderError("provider_failed", "incomplete_response")
+                if not response.candidates:
+                    blocked = (
+                        response.prompt_feedback
+                        and response.prompt_feedback.block_reason
+                    )
+                    raise ProviderError(
+                        "provider_failed",
+                        "prompt_blocked" if blocked else "missing_candidates",
+                    )
+                finish = response.candidates[0].finish_reason
+                if finish != types.FinishReason.STOP:
+                    reason = {
+                        types.FinishReason.MAX_TOKENS: "max_tokens",
+                        types.FinishReason.SAFETY: "safety_blocked",
+                        types.FinishReason.RECITATION: "recitation_blocked",
+                        types.FinishReason.PROHIBITED_CONTENT: "content_blocked",
+                    }.get(finish, "incomplete_response")
+                    raise ProviderError("provider_failed", reason)
                 content = response.candidates[0].content
                 parts = (
                     [p for p in (content.parts or []) if not p.thought]
@@ -191,27 +204,13 @@ class GeminiProvider:
                 raw = parts[0].text
         except Rejection:
             raise
-        except (TimeoutError, httpx2.TimeoutException):
-            raise ProviderError("provider_timeout", "transport_timeout") from None
-        except errors.APIError as exc:
-            code = {
-                429: "quota_exhausted",
-                408: "provider_timeout",
-                504: "provider_timeout",
-            }.get(exc.code)
-            reason = (
-                f"http_{exc.code}"
-                if isinstance(exc.code, int) and 400 <= exc.code <= 599
-                else "api_error"
-            )
-            raise ProviderError(code or "provider_failed", reason) from None
         except (
+            errors.APIError,
             httpx2.HTTPError,
             OSError,
             ValueError,
+            TypeError,
             RuntimeError,
-            errors.UnknownApiResponseError,
-        ):
-            # SDK exceptions can include request bodies, URLs or credentials.
-            raise ProviderError("provider_failed") from None
+        ) as exc:
+            raise ProviderError.from_sdk(exc) from None
         return parse_proposal(raw, post)
