@@ -1,0 +1,13 @@
+Implement Unshwn Phase 1A only in the current repository. Read AGENTS.md and docs/{PRD,TRD,ROADMAP}.md once. Treat those files as the approved v1.2 specification. Preserve them and all existing user work. Inspect the current folder first, reuse any valid setup and avoid creating a nested unshwn directory.
+
+Build a minimal runnable foundation:
+1. Initialize Git only if needed. Set up a root pnpm workspace for apps/web and packages/contracts. Keep the lockfile. Add a focused .gitignore, a placeholder-only .env.example and a short README with tested Windows PowerShell setup, run and check commands.
+2. Scaffold apps/web with React, Vite, strict TypeScript, Tailwind, ESLint and Vitest. Render a simple Unshwn placeholder. Provide build, typecheck and lint scripts.
+3. Create apps/api with Python 3.11+, a local ignored virtual environment, pyproject.toml, FastAPI, Pydantic v2, Uvicorn, Ruff and pytest. Implement GET /health returning HTTP 200 and {"status":"ok"}. Test it with FastAPI TestClient.
+4. Under the API package reserve routes, extraction, validation, inference, intervention, verification and redaction. Keep packages/contracts and fixtures tracked with minimal placeholders.
+
+Stop before Phase 1B. No domain schemas, model calls, credentials, OCR, reasoning, graph, design work, database, deployment or Git commits. Do not install later-phase dependencies.
+
+Run the web build, strict typecheck, ESLint, Ruff and health test. Fix failures within scope. Check git status for accidental secrets, generated output or environment files. If blocked, finish independent checks and state the exact blocker.
+
+Return at most 12 lines covering changes, runtime versions, actual check results, start commands and blockers. Do not repeat the specification or propose extra work.

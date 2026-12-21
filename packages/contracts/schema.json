@@ -1,0 +1,816 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "box": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundingBox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "blur",
+            "crop",
+            "caption_edit",
+            "remove_post"
+          ],
+          "type": "string"
+        },
+        "occurrence_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "post_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextSpan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "post_id",
+        "occurrence_ids",
+        "cost"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "Analysis": {
+      "additionalProperties": false,
+      "properties": {
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/Clue"
+          },
+          "type": "array"
+        },
+        "contextual_evidence": {
+          "items": {
+            "$ref": "#/$defs/ContextualEvidence"
+          },
+          "type": "array"
+        },
+        "exposure_level": {
+          "anyOf": [
+            {
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "no_rules_triggered"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inferences": {
+          "items": {
+            "$ref": "#/$defs/Inference"
+          },
+          "type": "array"
+        },
+        "posts": {
+          "items": {
+            "$ref": "#/$defs/Post"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "provenance": {
+          "enum": [
+            "fresh",
+            "saved"
+          ],
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run_status": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "run_status",
+        "provenance",
+        "posts",
+        "clues",
+        "contextual_evidence",
+        "inferences",
+        "questions",
+        "exposure_level"
+      ],
+      "title": "Analysis",
+      "type": "object"
+    },
+    "BoundingBox": {
+      "additionalProperties": false,
+      "description": "Normalized top-left corner and size in the upright image.",
+      "properties": {
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "x": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "y": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "title": "BoundingBox",
+      "type": "object"
+    },
+    "Clue": {
+      "additionalProperties": false,
+      "properties": {
+        "dismissed": {
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "normalized_value": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "occurrences": {
+          "items": {
+            "$ref": "#/$defs/Occurrence"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "place_context": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "subject": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "time_context": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "institution",
+            "home_area",
+            "landmark",
+            "routine_time",
+            "travel_date",
+            "birth_date",
+            "contact",
+            "identifier",
+            "vehicle",
+            "family"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "normalized_value",
+        "subject",
+        "time_context",
+        "place_context",
+        "occurrences",
+        "dismissed"
+      ],
+      "title": "Clue",
+      "type": "object"
+    },
+    "ContextualEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "occurrence_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "place_context": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "predicate": {
+          "enum": [
+            "repetition",
+            "place_association",
+            "home_departure",
+            "home_return",
+            "household_absence",
+            "future_or_ongoing_trip"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "time_context": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "predicate",
+        "subject",
+        "time_context",
+        "place_context",
+        "occurrence_ids"
+      ],
+      "title": "ContextualEvidence",
+      "type": "object"
+    },
+    "ExtractedClue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "normalized_value": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "occurrences": {
+          "items": {
+            "$ref": "#/$defs/Occurrence"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "place_context": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "subject": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "time_context": {
+          "description": "Use 'unknown' when unavailable.",
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "institution",
+            "home_area",
+            "landmark",
+            "routine_time",
+            "travel_date",
+            "birth_date",
+            "contact",
+            "identifier",
+            "vehicle",
+            "family"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "normalized_value",
+        "subject",
+        "time_context",
+        "place_context",
+        "occurrences"
+      ],
+      "title": "ExtractedClue",
+      "type": "object"
+    },
+    "ExtractionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/ExtractedClue"
+          },
+          "type": "array"
+        },
+        "contextual_evidence": {
+          "items": {
+            "$ref": "#/$defs/ContextualEvidence"
+          },
+          "type": "array"
+        },
+        "post_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "post_id",
+        "clues"
+      ],
+      "title": "ExtractionResult",
+      "type": "object"
+    },
+    "Fix": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "approximate": {
+          "type": "boolean"
+        },
+        "edit_version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "inferences_removed": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "occurrences_affected": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "total_cost": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "edit_version",
+        "actions",
+        "occurrences_affected",
+        "inferences_removed",
+        "total_cost",
+        "approximate",
+        "verified"
+      ],
+      "title": "Fix",
+      "type": "object"
+    },
+    "Inference": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "home_routine_exposure",
+            "possible_household_absence",
+            "campus_schedule_exposure",
+            "impersonation_risk",
+            "targeted_phishing_risk"
+          ],
+          "type": "string"
+        },
+        "evidence_level": {
+          "enum": [
+            "direct",
+            "corroborated",
+            "tentative"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "severity": {
+          "maximum": 5,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "statement": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "support_sets": {
+          "items": {
+            "items": {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "statement",
+        "severity",
+        "evidence_level",
+        "support_sets"
+      ],
+      "title": "Inference",
+      "type": "object"
+    },
+    "Occurrence": {
+      "additionalProperties": false,
+      "properties": {
+        "box": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundingBox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_text": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "legibility": {
+          "enum": [
+            "legible",
+            "partial",
+            "illegible",
+            "explicit"
+          ],
+          "type": "string"
+        },
+        "metadata_field": {
+          "anyOf": [
+            {
+              "const": "gps_present",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "post_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "image",
+            "caption",
+            "metadata"
+          ],
+          "type": "string"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextSpan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "post_id",
+        "source",
+        "evidence_text",
+        "legibility"
+      ],
+      "title": "Occurrence",
+      "type": "object"
+    },
+    "Post": {
+      "additionalProperties": false,
+      "properties": {
+        "caption": {
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "image_ref": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "order": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "order",
+        "image_ref",
+        "caption"
+      ],
+      "title": "Post",
+      "type": "object"
+    },
+    "PrivateDevelopmentInput": {
+      "additionalProperties": false,
+      "description": "Post manifest for approved fictional inputs. Image bytes stay outside JSON.",
+      "properties": {
+        "fictional_authorized": {
+          "const": true,
+          "type": "boolean"
+        },
+        "posts": {
+          "items": {
+            "$ref": "#/$defs/Post"
+          },
+          "maxItems": 10,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "posts",
+        "fictional_authorized"
+      ],
+      "title": "PrivateDevelopmentInput",
+      "type": "object"
+    },
+    "PrivateRecomputeInput": {
+      "additionalProperties": false,
+      "properties": {
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/ExtractedClue"
+          },
+          "type": "array"
+        },
+        "contextual_evidence": {
+          "items": {
+            "$ref": "#/$defs/ContextualEvidence"
+          },
+          "type": "array"
+        },
+        "dismissed_clue_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "excluded_post_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "posts": {
+          "items": {
+            "$ref": "#/$defs/Post"
+          },
+          "maxItems": 10,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "posts",
+        "clues"
+      ],
+      "title": "PrivateRecomputeInput",
+      "type": "object"
+    },
+    "PublicDemoInput": {
+      "additionalProperties": false,
+      "properties": {
+        "dismissed_clue_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "excluded_post_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fixture_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fixture_id"
+      ],
+      "title": "PublicDemoInput",
+      "type": "object"
+    },
+    "SavedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "edit_version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "input_version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "output_version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_version",
+        "edit_version",
+        "output_version"
+      ],
+      "title": "SavedRun",
+      "type": "object"
+    },
+    "TextSpan": {
+      "additionalProperties": false,
+      "description": "Half-open [start, end) offsets in Unicode code points.",
+      "properties": {
+        "end": {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "TextSpan",
+      "type": "object"
+    },
+    "VerificationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/Analysis"
+        },
+        "before": {
+          "$ref": "#/$defs/Analysis"
+        },
+        "detail_obscured": {
+          "type": "boolean"
+        },
+        "fix": {
+          "$ref": "#/$defs/Fix"
+        },
+        "saved_run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SavedRun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "simulated",
+            "incomplete",
+            "failed",
+            "verified",
+            "saved"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "before",
+        "after",
+        "fix",
+        "detail_obscured"
+      ],
+      "title": "VerificationResult",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/PrivateDevelopmentInput"
+    },
+    {
+      "$ref": "#/$defs/PrivateRecomputeInput"
+    },
+    {
+      "$ref": "#/$defs/PublicDemoInput"
+    },
+    {
+      "$ref": "#/$defs/ExtractionResult"
+    },
+    {
+      "$ref": "#/$defs/Analysis"
+    },
+    {
+      "$ref": "#/$defs/VerificationResult"
+    }
+  ],
+  "title": "UnshwnContract"
+}

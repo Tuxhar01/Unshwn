@@ -1,0 +1,8 @@
+{
+  "name": "@unshwn/contracts",
+  "private": true,
+  "types": "./index.ts",
+  "devDependencies": {
+    "json-schema-to-typescript": "^15.0.4"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "unshwn",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "contracts:generate": "node packages/contracts/generate.mjs",
+    "contracts:check": "node --test packages/contracts/check.test.mjs"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "version": "first-proof-v1",
+  "run_status": "complete",
+  "provenance": "saved",
+  "posts": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "placeholder-card.png",
+      "caption": "I’m Mira. This is my fictional contact card."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "placeholder-poster.png",
+      "caption": "I put my own email on our club poster too."
+    },
+    {
+      "id": "p3",
+      "order": 3,
+      "image_ref": "placeholder-cake.png",
+      "caption": "🎂 I’m Mira. I was born on 2001-05-16."
+    },
+    {
+      "id": "p4",
+      "order": 4,
+      "image_ref": "placeholder-balloons.png",
+      "caption": "My friend Sol was born on 1999-11-03."
+    },
+    {
+      "id": "p5",
+      "order": 5,
+      "image_ref": "placeholder-landscape.png",
+      "caption": "Clouds drifting over a hillside."
+    }
+  ],
+  "clues": [
+    {
+      "id": "mira-contact",
+      "type": "contact",
+      "normalized_value": "mira@example.invalid",
+      "subject": "mira",
+      "time_context": "unknown",
+      "place_context": "unknown",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "contact-card",
+          "post_id": "p1",
+          "source": "image",
+          "evidence_text": "mira@example.invalid",
+          "legibility": "legible",
+          "box": { "x": 0.12, "y": 0.64, "width": 0.58, "height": 0.08 }
+        },
+        {
+          "id": "contact-poster",
+          "post_id": "p2",
+          "source": "image",
+          "evidence_text": "mira@example.invalid",
+          "legibility": "legible",
+          "box": { "x": 0.34, "y": 0.87, "width": 0.46, "height": 0.05 }
+        }
+      ]
+    },
+    {
+      "id": "mira-birth",
+      "type": "birth_date",
+      "normalized_value": "2001-05-16",
+      "subject": "mira",
+      "time_context": "2001-05-16",
+      "place_context": "unknown",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "mira-date",
+          "post_id": "p3",
+          "source": "caption",
+          "evidence_text": "2001-05-16",
+          "legibility": "explicit",
+          "span": { "start": 26, "end": 36 }
+        }
+      ]
+    },
+    {
+      "id": "sol-birth",
+      "type": "birth_date",
+      "normalized_value": "1999-11-03",
+      "subject": "sol",
+      "time_context": "1999-11-03",
+      "place_context": "unknown",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "sol-date",
+          "post_id": "p4",
+          "source": "caption",
+          "evidence_text": "1999-11-03",
+          "legibility": "explicit",
+          "span": { "start": 26, "end": 36 }
+        }
+      ]
+    }
+  ],
+  "contextual_evidence": [],
+  "inferences": [
+    {
+      "id": "mira-impersonation",
+      "category": "impersonation_risk",
+      "statement": "Mira’s email address and birth date are visible across posts.",
+      "severity": 4,
+      "evidence_level": "direct",
+      "support_sets": [["mira-contact", "mira-birth"]]
+    }
+  ],
+  "questions": [],
+  "exposure_level": "high"
+}

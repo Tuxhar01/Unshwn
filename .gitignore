@@ -1,0 +1,22 @@
+# Local configuration, request logs and private inputs
+.env
+.env.*
+!.env.example
+*.log
+uploads/
+
+# Web
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
