@@ -146,17 +146,20 @@ def explicit_ownership(kind: str, caption: str) -> bool:
     return bool(_OWN[kind].search(caption) and not _CONFLICT.search(caption))
 
 
+def introductions(caption: str) -> list[tuple[str, int, int]]:
+    return [
+        (match[1].casefold(), match.start(1), match.end(1))
+        for match in _INTRO.finditer(caption)
+        if all(word[0].isupper() for word in match[1].split())
+    ]
+
+
 def resolve_sources(
     posts: Sequence[Post], results: Sequence[ExtractionResult]
 ) -> list[ExtractionResult]:
     """Create consolidation copies. Per-post reports retain original subjects and quotes."""
     sources = {p.id: p for p in posts}
-    names = {
-        name.casefold()
-        for post in posts
-        for name in _INTRO.findall(post.caption)
-        if all(word[0].isupper() for word in name.split())
-    }
+    names = {name for post in posts for name, _, _ in introductions(post.caption)}
     alias = next(iter(names)) if len(names) == 1 else None
     resolved = []
     for original in results:

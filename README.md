@@ -1,6 +1,6 @@
 # Unshwn
 
-Phase 2 adds local evidence extraction for five synthetic posts. The React placeholder and FastAPI health endpoint remain independent of extraction. No public upload or model route is enabled.
+Phase 3 adds deterministic reasoning and simulated intervention plans on validated fictional evidence. The public API runs offline. No public upload or model route is enabled.
 
 ## Setup
 
@@ -27,6 +27,31 @@ Start the API in a second window. [GET /health](http://127.0.0.1:8000/health) re
 ```powershell
 .\apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
 ```
+
+## Phase 3 offline demonstration
+
+Run the five-post proof from saved evidence without credentials, OCR or model requests.
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m app.inference
+```
+
+With the API running, request a baseline, inspect a simulation and obtain a plan.
+
+```powershell
+$api = 'http://127.0.0.1:8000'
+$body = @{ fixture_id = 'mira' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$api/recompute" -ContentType 'application/json' -Body $body
+$selection = @{ fixture_id = 'mira'; excluded_post_ids = @('p1') } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$api/recompute" -ContentType 'application/json' -Body $selection
+Invoke-RestMethod -Method Post -Uri "$api/fix" -ContentType 'application/json' -Body $body
+```
+
+Each request starts from the bundled fixture. The supported selection fields are `excluded_post_ids`, `dismissed_clue_ids`, `removed_occurrence_ids` and `ordered_post_ids`. Omit a selection to restore it. A custom order must list every post exactly once, including excluded posts. The service evaluates prefixes after exclusions. Each finding has alternative clue sets and traceable occurrence paths, including contextual dependencies. Only active posts can supply a self-introduction.
+
+The default app accepts only the `mira` fixture and IDs. For private local tests, `create_app(private=True, as_of=...)` also accepts `PrivateRecomputeInput` from the validated fictional pipeline. Use `Scenario.from_extraction(batch, report, as_of=...)` to retain original subject labels and detect incomplete runs. The analysis date defaults to the current UTC day in the API. Travel timing supports ISO dates, inclusive `YYYY-MM-DD/YYYY-MM-DD` ranges and explicit relative context. Missing required facts produce questions.
+
+The solver targets severity 4–5. It enumerates compatible subsets through 15 candidate actions, then uses a deterministic greedy approximation for larger sets. Blur boxes cover grounded regions. Crop boxes describe the retained rectangle after an edge cut. Caption spans use original Unicode offsets. The solver reruns the rules after simulated removal and reports unresolved targets. No pixels or captions are edited and `verified` stays false.
 
 ## Extract the fictional example
 

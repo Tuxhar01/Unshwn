@@ -55,12 +55,28 @@ class PrivateDevelopmentInput(Contract):
 class Selection(Contract):
     excluded_post_ids: list[Identifier] = Field(default_factory=list)
     dismissed_clue_ids: list[Identifier] = Field(default_factory=list)
+    removed_occurrence_ids: list[Identifier] = Field(default_factory=list)
+    ordered_post_ids: list[Identifier] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def unique_selection(self) -> Self:
         unique(self.excluded_post_ids, "excluded post ID")
         unique(self.dismissed_clue_ids, "dismissed clue ID")
+        unique(self.removed_occurrence_ids, "removed occurrence ID")
+        unique(self.ordered_post_ids, "ordered post ID")
         return self
+
+    def check_selection(self, posts: list[Post], clues: list[ExtractedClue]) -> None:
+        ids = {p.id for p in posts}
+        references(self.excluded_post_ids, ids, "excluded post ID")
+        references(self.dismissed_clue_ids, (c.id for c in clues), "dismissed clue ID")
+        references(
+            self.removed_occurrence_ids,
+            (o.id for c in clues for o in c.occurrences),
+            "removed occurrence ID",
+        )
+        if self.ordered_post_ids and set(self.ordered_post_ids) != ids:
+            raise ValueError("order must contain every post exactly once")
 
 
 class PrivateRecomputeInput(Selection):
@@ -73,10 +89,7 @@ class PrivateRecomputeInput(Selection):
         check_posts(self.posts)
         sources = {post.id: post for post in self.posts}
         check_evidence(self.clues, self.contextual_evidence, sources)
-        references(self.excluded_post_ids, sources, "excluded post ID")
-        references(
-            self.dismissed_clue_ids, (c.id for c in self.clues), "dismissed clue ID"
-        )
+        self.check_selection(self.posts, self.clues)
         return self
 
 
@@ -87,9 +100,4 @@ class PublicDemoInput(Selection):
         fixture = fixtures.get(self.fixture_id)
         if fixture is None or fixture.provenance != "saved":
             raise ValueError("unknown saved fixture")
-        references(
-            self.excluded_post_ids, (p.id for p in fixture.posts), "excluded post ID"
-        )
-        references(
-            self.dismissed_clue_ids, (c.id for c in fixture.clues), "dismissed clue ID"
-        )
+        self.check_selection(fixture.posts, fixture.clues)

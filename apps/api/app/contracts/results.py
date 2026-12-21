@@ -83,6 +83,9 @@ class Analysis(Contract):
         return self
 
 
+ACTION_COSTS = {"blur": 1, "crop": 2, "caption_edit": 3, "remove_post": 10}
+
+
 class Action(Contract):
     id: Identifier
     kind: Literal["blur", "crop", "caption_edit", "remove_post"]
@@ -95,8 +98,7 @@ class Action(Contract):
     @model_validator(mode="after")
     def valid_parameters(self) -> Self:
         unique(self.occurrence_ids, "action occurrence ID")
-        costs = {"blur": 1, "crop": 2, "caption_edit": 3, "remove_post": 10}
-        if self.cost != costs[self.kind]:
+        if self.cost != ACTION_COSTS[self.kind]:
             raise ValueError("incorrect action cost")
         if (self.box is not None) != (self.kind in {"blur", "crop"}) or (
             (self.span is not None) != (self.kind == "caption_edit")

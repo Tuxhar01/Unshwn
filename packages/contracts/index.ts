@@ -1,7 +1,14 @@
 // Generated from Pydantic by pnpm contracts:generate. Do not edit.
 
 export type UnshwnContract =
-  PrivateDevelopmentInput | PrivateRecomputeInput | PublicDemoInput | ExtractionResult | Analysis | VerificationResult
+  | PrivateDevelopmentInput
+  | PrivateRecomputeInput
+  | PublicDemoInput
+  | ExtractionResult
+  | Analysis
+  | RecomputeResult
+  | FixPlan
+  | VerificationResult
 
 /**
  * Post manifest for approved fictional inputs. Image bytes stay outside JSON.
@@ -34,6 +41,7 @@ export interface PrivateRecomputeInput {
   contextual_evidence?: ContextualEvidence[]
   dismissed_clue_ids?: string[]
   excluded_post_ids?: string[]
+  ordered_post_ids?: string[]
   /**
    * @minItems 2
    * @maxItems 10
@@ -48,6 +56,7 @@ export interface PrivateRecomputeInput {
     | [Post, Post, Post, Post, Post, Post, Post, Post]
     | [Post, Post, Post, Post, Post, Post, Post, Post, Post]
     | [Post, Post, Post, Post, Post, Post, Post, Post, Post, Post]
+  removed_occurrence_ids?: string[]
 }
 export interface ExtractedClue {
   id: string
@@ -136,6 +145,8 @@ export interface PublicDemoInput {
   dismissed_clue_ids?: string[]
   excluded_post_ids?: string[]
   fixture_id: string
+  ordered_post_ids?: string[]
+  removed_occurrence_ids?: string[]
 }
 export interface ExtractionResult {
   clues: ExtractedClue[]
@@ -215,6 +226,84 @@ export interface Inference {
    */
   support_sets: [[string, ...string[]], ...[string, ...string[]][]]
 }
+export interface RecomputeResult {
+  clues: Clue[]
+  contextual_evidence: ContextualEvidence[]
+  exposure_level: ('high' | 'medium' | 'low' | 'no_rules_triggered') | null
+  inferences: Inference[]
+  inferences_added: string[]
+  inferences_removed: string[]
+  paths: SupportPath[]
+  /**
+   * @maxItems 10
+   */
+  posts:
+    | []
+    | [Post]
+    | [Post, Post]
+    | [Post, Post, Post]
+    | [Post, Post, Post, Post]
+    | [Post, Post, Post, Post, Post]
+    | [Post, Post, Post, Post, Post, Post]
+    | [Post, Post, Post, Post, Post, Post, Post]
+    | [Post, Post, Post, Post, Post, Post, Post, Post]
+    | [Post, Post, Post, Post, Post, Post, Post, Post, Post]
+    | [Post, Post, Post, Post, Post, Post, Post, Post, Post, Post]
+  provenance: 'fresh' | 'saved'
+  questions: string[]
+  run_status: 'complete' | 'incomplete' | 'simulated'
+  tipping_points: TippingPoint[]
+  version: string
+}
+export interface SupportPath {
+  /**
+   * @minItems 1
+   */
+  clue_ids: [string, ...string[]]
+  context_ids: string[]
+  inference_id: string
+  /**
+   * @minItems 1
+   */
+  occurrence_ids: [string, ...string[]]
+  /**
+   * @minItems 1
+   */
+  post_ids: [string, ...string[]]
+  scope: 'single_post' | 'cross_post' | 'repost'
+}
+export interface TippingPoint {
+  earlier_post_ids: string[]
+  inference_id: string
+  supports: SupportPath[]
+  trigger_post_id: string
+}
+export interface FixPlan {
+  actions: Action[]
+  after: Analysis
+  approximate: boolean
+  edit_version: string
+  explanations: {
+    [k: string]: string
+  }
+  inferences_removed: string[]
+  occurrences_affected: string[]
+  total_cost: number
+  unresolved_inference_ids: string[]
+  verified: boolean
+}
+export interface Action {
+  box?: BoundingBox | null
+  cost: number
+  id: string
+  kind: 'blur' | 'crop' | 'caption_edit' | 'remove_post'
+  /**
+   * @minItems 1
+   */
+  occurrence_ids: [string, ...string[]]
+  post_id: string
+  span?: TextSpan | null
+}
 export interface VerificationResult {
   after: Analysis
   before: Analysis
@@ -231,18 +320,6 @@ export interface Fix {
   occurrences_affected: string[]
   total_cost: number
   verified: boolean
-}
-export interface Action {
-  box?: BoundingBox | null
-  cost: number
-  id: string
-  kind: 'blur' | 'crop' | 'caption_edit' | 'remove_post'
-  /**
-   * @minItems 1
-   */
-  occurrence_ids: [string, ...string[]]
-  post_id: string
-  span?: TextSpan | null
 }
 export interface SavedRun {
   edit_version: string

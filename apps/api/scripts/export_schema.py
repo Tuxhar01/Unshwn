@@ -8,9 +8,11 @@ from pydantic import TypeAdapter
 from app.contracts import (
     Analysis,
     ExtractionResult,
+    FixPlan,
     PrivateDevelopmentInput,
     PrivateRecomputeInput,
     PublicDemoInput,
+    RecomputeResult,
     VerificationResult,
 )
 
@@ -22,6 +24,8 @@ def export_schema() -> str:
         | PublicDemoInput
         | ExtractionResult
         | Analysis
+        | RecomputeResult
+        | FixPlan
         | VerificationResult
     )
     schema = contracts.json_schema()

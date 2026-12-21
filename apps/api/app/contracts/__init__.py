@@ -14,7 +14,9 @@ from .inputs import (
     PrivateDevelopmentInput,
     PrivateRecomputeInput,
     PublicDemoInput,
+    Selection,
 )
+from .reasoning import FixPlan, RecomputeResult, SupportPath, TippingPoint
 from .results import Action, Analysis, Fix, Inference, SavedRun, VerificationResult
 
 __all__ = [
@@ -26,13 +28,18 @@ __all__ = [
     "ExtractedClue",
     "ExtractionResult",
     "Fix",
+    "FixPlan",
     "Inference",
     "Occurrence",
     "Post",
     "PrivateDevelopmentInput",
     "PrivateRecomputeInput",
     "PublicDemoInput",
+    "RecomputeResult",
     "SavedRun",
+    "Selection",
+    "SupportPath",
     "TextSpan",
+    "TippingPoint",
     "VerificationResult",
 ]

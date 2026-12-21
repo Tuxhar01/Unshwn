@@ -439,6 +439,76 @@
       "title": "Fix",
       "type": "object"
     },
+    "FixPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "after": {
+          "$ref": "#/$defs/Analysis"
+        },
+        "approximate": {
+          "type": "boolean"
+        },
+        "edit_version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "explanations": {
+          "additionalProperties": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "inferences_removed": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "occurrences_affected": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "total_cost": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unresolved_inference_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "edit_version",
+        "actions",
+        "occurrences_affected",
+        "inferences_removed",
+        "total_cost",
+        "approximate",
+        "verified",
+        "after",
+        "unresolved_inference_ids",
+        "explanations"
+      ],
+      "title": "FixPlan",
+      "type": "object"
+    },
     "Inference": {
       "additionalProperties": false,
       "properties": {
@@ -655,12 +725,26 @@
           },
           "type": "array"
         },
+        "ordered_post_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "posts": {
           "items": {
             "$ref": "#/$defs/Post"
           },
           "maxItems": 10,
           "minItems": 2,
+          "type": "array"
+        },
+        "removed_occurrence_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
           "type": "array"
         }
       },
@@ -691,12 +775,141 @@
         "fixture_id": {
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
           "type": "string"
+        },
+        "ordered_post_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "removed_occurrence_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "fixture_id"
       ],
       "title": "PublicDemoInput",
+      "type": "object"
+    },
+    "RecomputeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/Clue"
+          },
+          "type": "array"
+        },
+        "contextual_evidence": {
+          "items": {
+            "$ref": "#/$defs/ContextualEvidence"
+          },
+          "type": "array"
+        },
+        "exposure_level": {
+          "anyOf": [
+            {
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "no_rules_triggered"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inferences": {
+          "items": {
+            "$ref": "#/$defs/Inference"
+          },
+          "type": "array"
+        },
+        "inferences_added": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inferences_removed": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "paths": {
+          "items": {
+            "$ref": "#/$defs/SupportPath"
+          },
+          "type": "array"
+        },
+        "posts": {
+          "items": {
+            "$ref": "#/$defs/Post"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "provenance": {
+          "enum": [
+            "fresh",
+            "saved"
+          ],
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run_status": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "tipping_points": {
+          "items": {
+            "$ref": "#/$defs/TippingPoint"
+          },
+          "type": "array"
+        },
+        "version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "run_status",
+        "provenance",
+        "posts",
+        "clues",
+        "contextual_evidence",
+        "inferences",
+        "questions",
+        "exposure_level",
+        "paths",
+        "tipping_points",
+        "inferences_removed",
+        "inferences_added"
+      ],
+      "title": "RecomputeResult",
       "type": "object"
     },
     "SavedRun": {
@@ -723,6 +936,64 @@
       "title": "SavedRun",
       "type": "object"
     },
+    "SupportPath": {
+      "additionalProperties": false,
+      "properties": {
+        "clue_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "context_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inference_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "occurrence_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "post_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "scope": {
+          "enum": [
+            "single_post",
+            "cross_post",
+            "repost"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "inference_id",
+        "clue_ids",
+        "occurrence_ids",
+        "context_ids",
+        "post_ids",
+        "scope"
+      ],
+      "title": "SupportPath",
+      "type": "object"
+    },
     "TextSpan": {
       "additionalProperties": false,
       "description": "Half-open [start, end) offsets in Unicode code points.",
@@ -741,6 +1012,40 @@
         "end"
       ],
       "title": "TextSpan",
+      "type": "object"
+    },
+    "TippingPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "earlier_post_ids": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inference_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        "supports": {
+          "items": {
+            "$ref": "#/$defs/SupportPath"
+          },
+          "type": "array"
+        },
+        "trigger_post_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "inference_id",
+        "trigger_post_id",
+        "earlier_post_ids",
+        "supports"
+      ],
+      "title": "TippingPoint",
       "type": "object"
     },
     "VerificationResult": {
@@ -807,6 +1112,12 @@
     },
     {
       "$ref": "#/$defs/Analysis"
+    },
+    {
+      "$ref": "#/$defs/RecomputeResult"
+    },
+    {
+      "$ref": "#/$defs/FixPlan"
     },
     {
       "$ref": "#/$defs/VerificationResult"
