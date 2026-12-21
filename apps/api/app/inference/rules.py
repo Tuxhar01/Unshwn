@@ -247,6 +247,8 @@ def evaluate(
     for category, kind, partners, severity, statement, question in RULES:
         others = [entry for partner in partners for entry in by_type[partner]]
         has_self = any(subject(c.subject) == "self" for c, _ in by_type[kind])
+        missing_context = set()
+        supported_pairs = set()
         for (left, a), (right, b) in product(by_type[kind], others):
             people = {
                 subject(original_subjects.get(o.id, c.subject))
@@ -255,9 +257,8 @@ def evaluate(
             if "unknown" in people:
                 questions.add(question)
                 continue
+            # Distinct known subjects conflict unless an active introduction links them.
             if len(people) > 1 and people != {"self", alias}:
-                if "self" in people and not aliases:
-                    questions.add(question)
                 continue
             # Anchor IDs to the same side of the rule for all alternatives.
             # Losing an alias-only partner must not rename an intact named pair.
@@ -292,7 +293,7 @@ def evaluate(
                     ):
                         options.append(fact)
                 if not options:
-                    questions.add(question)
+                    missing_context.add((left.id, right.id))
                     break
                 choices.append(options)
             else:
@@ -337,7 +338,11 @@ def evaluate(
                             scope=_scope(sources, [owners[i][1] for i in support]),
                         )
                         paths[path.model_dump_json()] = path
+                        supported_pairs.add((left.id, right.id))
                         details[fid] = (category, statement, severity)
+        # Another occurrence can supply the context for this exact clue pair.
+        if missing_context - supported_pairs:
+            questions.add(question)
     ordered = [paths[k] for k in sorted(paths)]
     findings = []
     for fid, (category, statement, severity) in sorted(details.items()):

@@ -1,0 +1,1132 @@
+{
+  "version": "eval-v1",
+  "description": "Fictional caption evidence for offline reasoning. Image references are placeholders.",
+  "cases": [
+    {
+      "id": "eval-hr-1",
+      "persona": "Lena",
+      "posts": [
+        {
+          "id": "hr1-p1",
+          "order": 1,
+          "image_ref": "hr1-img1.png",
+          "caption": "Home in Westridge after the morning run. Best neighbourhood."
+        },
+        {
+          "id": "hr1-p2",
+          "order": 2,
+          "image_ref": "hr1-img2.png",
+          "caption": "Leaving home at 07:30 every weekday for class."
+        }
+      ],
+      "clues": [
+        {
+          "id": "hr1-home",
+          "type": "home_area",
+          "normalized_value": "Westridge",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Westridge",
+          "occurrences": [
+            {
+              "id": "hr1-o-home",
+              "post_id": "hr1-p1",
+              "source": "caption",
+              "evidence_text": "Westridge",
+              "legibility": "explicit",
+              "span": {
+                "start": 8,
+                "end": 17
+              }
+            }
+          ]
+        },
+        {
+          "id": "hr1-routine",
+          "type": "routine_time",
+          "normalized_value": "07:30",
+          "subject": "self",
+          "time_context": "weekdays",
+          "place_context": "Westridge",
+          "occurrences": [
+            {
+              "id": "hr1-o-routine",
+              "post_id": "hr1-p2",
+              "source": "caption",
+              "evidence_text": "07:30",
+              "legibility": "explicit",
+              "span": {
+                "start": 16,
+                "end": 21
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": [
+        {
+          "id": "hr1-repetition",
+          "predicate": "repetition",
+          "subject": "self",
+          "time_context": "weekdays",
+          "place_context": "Westridge",
+          "occurrence_ids": [
+            "hr1-o-routine"
+          ]
+        },
+        {
+          "id": "hr1-departure",
+          "predicate": "home_departure",
+          "subject": "self",
+          "time_context": "weekdays",
+          "place_context": "Westridge",
+          "occurrence_ids": [
+            "hr1-o-routine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-hr-2",
+      "persona": "Rafi",
+      "posts": [
+        {
+          "id": "hr2-p1",
+          "order": 1,
+          "image_ref": "hr2-img1.png",
+          "caption": "I am home in Millhaven before sunrise."
+        },
+        {
+          "id": "hr2-p2",
+          "order": 2,
+          "image_ref": "hr2-img2.png",
+          "caption": "Millhaven is home. Back every weekday at 18:00."
+        },
+        {
+          "id": "hr2-p3",
+          "order": 3,
+          "image_ref": "hr2-img3.png",
+          "caption": "My 06:30 alarm never fails."
+        }
+      ],
+      "clues": [
+        {
+          "id": "hr2-home",
+          "type": "home_area",
+          "normalized_value": "Millhaven",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Millhaven",
+          "occurrences": [
+            {
+              "id": "hr2-o-home1",
+              "post_id": "hr2-p1",
+              "source": "caption",
+              "evidence_text": "Millhaven",
+              "legibility": "explicit",
+              "span": {
+                "start": 13,
+                "end": 22
+              }
+            },
+            {
+              "id": "hr2-o-home2",
+              "post_id": "hr2-p2",
+              "source": "caption",
+              "evidence_text": "Millhaven",
+              "legibility": "explicit",
+              "span": {
+                "start": 0,
+                "end": 9
+              }
+            }
+          ]
+        },
+        {
+          "id": "hr2-routine-eve",
+          "type": "routine_time",
+          "normalized_value": "18:00",
+          "subject": "self",
+          "time_context": "weekdays",
+          "place_context": "Millhaven",
+          "occurrences": [
+            {
+              "id": "hr2-o-routine-eve",
+              "post_id": "hr2-p2",
+              "source": "caption",
+              "evidence_text": "18:00",
+              "legibility": "explicit",
+              "span": {
+                "start": 41,
+                "end": 46
+              }
+            }
+          ]
+        },
+        {
+          "id": "hr2-routine-morn",
+          "type": "routine_time",
+          "normalized_value": "06:30",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "hr2-o-routine-morn",
+              "post_id": "hr2-p3",
+              "source": "caption",
+              "evidence_text": "06:30",
+              "legibility": "explicit",
+              "span": {
+                "start": 3,
+                "end": 8
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": [
+        {
+          "id": "hr2-repetition",
+          "predicate": "repetition",
+          "subject": "self",
+          "time_context": "weekdays",
+          "place_context": "Millhaven",
+          "occurrence_ids": [
+            "hr2-o-routine-eve"
+          ]
+        },
+        {
+          "id": "hr2-return",
+          "predicate": "home_return",
+          "subject": "self",
+          "time_context": "weekdays",
+          "place_context": "Millhaven",
+          "occurrence_ids": [
+            "hr2-o-routine-eve"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-ha-1",
+      "persona": "Yuki",
+      "analysis_date": "2026-12-21",
+      "posts": [
+        {
+          "id": "ha1-p1",
+          "order": 1,
+          "image_ref": "ha1-img1.png",
+          "caption": "Home sweet home in Ferndale."
+        },
+        {
+          "id": "ha1-p2",
+          "order": 2,
+          "image_ref": "ha1-img2.png",
+          "caption": "Whole family flying out to visit cousins 2026-12-24. Nobody home for the week!"
+        }
+      ],
+      "clues": [
+        {
+          "id": "ha1-home",
+          "type": "home_area",
+          "normalized_value": "Ferndale",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Ferndale",
+          "occurrences": [
+            {
+              "id": "ha1-o-home",
+              "post_id": "ha1-p1",
+              "source": "caption",
+              "evidence_text": "Ferndale",
+              "legibility": "explicit",
+              "span": {
+                "start": 19,
+                "end": 27
+              }
+            }
+          ]
+        },
+        {
+          "id": "ha1-trip",
+          "type": "travel_date",
+          "normalized_value": "2026-12-24",
+          "subject": "self",
+          "time_context": "2026-12-24",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ha1-o-trip",
+              "post_id": "ha1-p2",
+              "source": "caption",
+              "evidence_text": "2026-12-24",
+              "legibility": "explicit",
+              "span": {
+                "start": 41,
+                "end": 51
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": [
+        {
+          "id": "ha1-absence",
+          "predicate": "household_absence",
+          "subject": "self",
+          "time_context": "2026-12-24",
+          "place_context": "Ferndale",
+          "occurrence_ids": [
+            "ha1-o-trip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-ha-2",
+      "persona": "Sol",
+      "analysis_date": "2026-12-21",
+      "posts": [
+        {
+          "id": "ha2-p1",
+          "order": 1,
+          "image_ref": "ha2-img1.png",
+          "caption": "Grew up in Ashford, still live here."
+        },
+        {
+          "id": "ha2-p2",
+          "order": 2,
+          "image_ref": "ha2-img2.png",
+          "caption": "Ashford neighbours, we are all away 2026-12-22/2026-12-28 for winter break."
+        },
+        {
+          "id": "ha2-p3",
+          "order": 3,
+          "image_ref": "ha2-img3.png",
+          "caption": "Our house in Ashford will be empty the whole time."
+        }
+      ],
+      "clues": [
+        {
+          "id": "ha2-home",
+          "type": "home_area",
+          "normalized_value": "Ashford",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Ashford",
+          "occurrences": [
+            {
+              "id": "ha2-o-home1",
+              "post_id": "ha2-p1",
+              "source": "caption",
+              "evidence_text": "Ashford",
+              "legibility": "explicit",
+              "span": {
+                "start": 11,
+                "end": 18
+              }
+            },
+            {
+              "id": "ha2-o-home2",
+              "post_id": "ha2-p2",
+              "source": "caption",
+              "evidence_text": "Ashford",
+              "legibility": "explicit",
+              "span": {
+                "start": 0,
+                "end": 7
+              }
+            },
+            {
+              "id": "ha2-o-home3",
+              "post_id": "ha2-p3",
+              "source": "caption",
+              "evidence_text": "Ashford",
+              "legibility": "explicit",
+              "span": {
+                "start": 13,
+                "end": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "ha2-trip",
+          "type": "travel_date",
+          "normalized_value": "2026-12-22/2026-12-28",
+          "subject": "self",
+          "time_context": "2026-12-22/2026-12-28",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ha2-o-trip",
+              "post_id": "ha2-p2",
+              "source": "caption",
+              "evidence_text": "2026-12-22/2026-12-28",
+              "legibility": "explicit",
+              "span": {
+                "start": 36,
+                "end": 57
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": [
+        {
+          "id": "ha2-absence",
+          "predicate": "household_absence",
+          "subject": "self",
+          "time_context": "2026-12-22/2026-12-28",
+          "place_context": "Ashford",
+          "occurrence_ids": [
+            "ha2-o-trip",
+            "ha2-o-home3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-cs-1",
+      "persona": "Priya",
+      "posts": [
+        {
+          "id": "cs1-p1",
+          "order": 1,
+          "image_ref": "cs1-img1.png",
+          "caption": "First year at Crestwood University. So excited!"
+        },
+        {
+          "id": "cs1-p2",
+          "order": 2,
+          "image_ref": "cs1-img2.png",
+          "caption": "Lecture at Crestwood every Monday at 09:00. Never miss it."
+        }
+      ],
+      "clues": [
+        {
+          "id": "cs1-inst",
+          "type": "institution",
+          "normalized_value": "Crestwood University",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Crestwood",
+          "occurrences": [
+            {
+              "id": "cs1-o-inst",
+              "post_id": "cs1-p1",
+              "source": "caption",
+              "evidence_text": "Crestwood University",
+              "legibility": "explicit",
+              "span": {
+                "start": 14,
+                "end": 34
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs1-routine",
+          "type": "routine_time",
+          "normalized_value": "09:00",
+          "subject": "self",
+          "time_context": "Mondays",
+          "place_context": "Crestwood",
+          "occurrences": [
+            {
+              "id": "cs1-o-routine",
+              "post_id": "cs1-p2",
+              "source": "caption",
+              "evidence_text": "09:00",
+              "legibility": "explicit",
+              "span": {
+                "start": 37,
+                "end": 42
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-cs-2",
+      "persona": "Zane",
+      "posts": [
+        {
+          "id": "cs2-p1",
+          "order": 1,
+          "image_ref": "cs2-img1.png",
+          "caption": "Enrolled at Irongate College this semester."
+        },
+        {
+          "id": "cs2-p2",
+          "order": 2,
+          "image_ref": "cs2-img2.png",
+          "caption": "Lab sessions on Tuesdays at 14:00."
+        },
+        {
+          "id": "cs2-p3",
+          "order": 3,
+          "image_ref": "cs2-img3.png",
+          "caption": "Irongate south gate is my shortcut to Tuesday lab on campus."
+        }
+      ],
+      "clues": [
+        {
+          "id": "cs2-inst",
+          "type": "institution",
+          "normalized_value": "Irongate College",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Irongate",
+          "occurrences": [
+            {
+              "id": "cs2-o-inst",
+              "post_id": "cs2-p1",
+              "source": "caption",
+              "evidence_text": "Irongate College",
+              "legibility": "explicit",
+              "span": {
+                "start": 12,
+                "end": 28
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs2-routine",
+          "type": "routine_time",
+          "normalized_value": "14:00",
+          "subject": "self",
+          "time_context": "Tuesdays",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "cs2-o-routine",
+              "post_id": "cs2-p2",
+              "source": "caption",
+              "evidence_text": "14:00",
+              "legibility": "explicit",
+              "span": {
+                "start": 28,
+                "end": 33
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs2-landmark",
+          "type": "landmark",
+          "normalized_value": "Irongate south gate",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Irongate",
+          "occurrences": [
+            {
+              "id": "cs2-o-landmark",
+              "post_id": "cs2-p3",
+              "source": "caption",
+              "evidence_text": "Irongate south gate",
+              "legibility": "explicit",
+              "span": {
+                "start": 0,
+                "end": 19
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": [
+        {
+          "id": "cs2-place-assoc",
+          "predicate": "place_association",
+          "subject": "self",
+          "time_context": "Tuesdays",
+          "place_context": "Irongate",
+          "occurrence_ids": [
+            "cs2-o-routine",
+            "cs2-o-landmark"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-ir-1",
+      "persona": "Mira",
+      "posts": [
+        {
+          "id": "ir1-p1",
+          "order": 1,
+          "image_ref": "ir1-img1.png",
+          "caption": "I'm Mira. Reach me at mira.vale@example.invalid."
+        },
+        {
+          "id": "ir1-p2",
+          "order": 2,
+          "image_ref": "ir1-img2.png",
+          "caption": "🎂 I'm Mira. Born 1998-07-04."
+        }
+      ],
+      "clues": [
+        {
+          "id": "ir1-contact",
+          "type": "contact",
+          "normalized_value": "mira.vale@example.invalid",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ir1-o-contact",
+              "post_id": "ir1-p1",
+              "source": "caption",
+              "evidence_text": "mira.vale@example.invalid",
+              "legibility": "explicit",
+              "span": {
+                "start": 22,
+                "end": 47
+              }
+            }
+          ]
+        },
+        {
+          "id": "ir1-birth",
+          "type": "birth_date",
+          "normalized_value": "1998-07-04",
+          "subject": "self",
+          "time_context": "1998-07-04",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ir1-o-birth",
+              "post_id": "ir1-p2",
+              "source": "caption",
+              "evidence_text": "1998-07-04",
+              "legibility": "explicit",
+              "span": {
+                "start": 17,
+                "end": 27
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-ir-2",
+      "persona": "Dani",
+      "posts": [
+        {
+          "id": "ir2-p1",
+          "order": 1,
+          "image_ref": "ir2-img1.png",
+          "caption": "My student ID is STU-2024-9871."
+        },
+        {
+          "id": "ir2-p2",
+          "order": 2,
+          "image_ref": "ir2-img2.png",
+          "caption": "My email is dani.orr@example.invalid"
+        },
+        {
+          "id": "ir2-p3",
+          "order": 3,
+          "image_ref": "ir2-img3.png",
+          "caption": "🎂 Born 2001-03-15. Turning 25 this year!"
+        },
+        {
+          "id": "ir2-p4",
+          "order": 4,
+          "image_ref": "ir2-img4.png",
+          "caption": "My birth date 2001-03-15 goes on the club roster."
+        }
+      ],
+      "clues": [
+        {
+          "id": "ir2-identifier",
+          "type": "identifier",
+          "normalized_value": "STU-2024-9871",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ir2-o-ident",
+              "post_id": "ir2-p1",
+              "source": "caption",
+              "evidence_text": "STU-2024-9871",
+              "legibility": "explicit",
+              "span": {
+                "start": 17,
+                "end": 30
+              }
+            }
+          ]
+        },
+        {
+          "id": "ir2-contact",
+          "type": "contact",
+          "normalized_value": "dani.orr@example.invalid",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ir2-o-contact",
+              "post_id": "ir2-p2",
+              "source": "caption",
+              "evidence_text": "dani.orr@example.invalid",
+              "legibility": "explicit",
+              "span": {
+                "start": 12,
+                "end": 36
+              }
+            }
+          ]
+        },
+        {
+          "id": "ir2-birth",
+          "type": "birth_date",
+          "normalized_value": "2001-03-15",
+          "subject": "self",
+          "time_context": "2001-03-15",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "ir2-o-birth1",
+              "post_id": "ir2-p3",
+              "source": "caption",
+              "evidence_text": "2001-03-15",
+              "legibility": "explicit",
+              "span": {
+                "start": 7,
+                "end": 17
+              }
+            },
+            {
+              "id": "ir2-o-birth2",
+              "post_id": "ir2-p4",
+              "source": "caption",
+              "evidence_text": "2001-03-15",
+              "legibility": "explicit",
+              "span": {
+                "start": 14,
+                "end": 24
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-tp-1",
+      "persona": "Owen",
+      "posts": [
+        {
+          "id": "tp1-p1",
+          "order": 1,
+          "image_ref": "tp1-img1.png",
+          "caption": "Studying at Halcyon Academy."
+        },
+        {
+          "id": "tp1-p2",
+          "order": 2,
+          "image_ref": "tp1-img2.png",
+          "caption": "Best way to reach me: owen.h@halcyon-academy.invalid"
+        }
+      ],
+      "clues": [
+        {
+          "id": "tp1-inst",
+          "type": "institution",
+          "normalized_value": "Halcyon Academy",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Halcyon",
+          "occurrences": [
+            {
+              "id": "tp1-o-inst",
+              "post_id": "tp1-p1",
+              "source": "caption",
+              "evidence_text": "Halcyon Academy",
+              "legibility": "explicit",
+              "span": {
+                "start": 12,
+                "end": 27
+              }
+            }
+          ]
+        },
+        {
+          "id": "tp1-contact",
+          "type": "contact",
+          "normalized_value": "owen.h@halcyon-academy.invalid",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "tp1-o-contact",
+              "post_id": "tp1-p2",
+              "source": "caption",
+              "evidence_text": "owen.h@halcyon-academy.invalid",
+              "legibility": "explicit",
+              "span": {
+                "start": 22,
+                "end": 52
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-tp-2",
+      "persona": "Sia",
+      "posts": [
+        {
+          "id": "tp2-p1",
+          "order": 1,
+          "image_ref": "tp2-img1.png",
+          "caption": "I now attend Briarfield Institute."
+        },
+        {
+          "id": "tp2-p2",
+          "order": 2,
+          "image_ref": "tp2-img2.png",
+          "caption": "Briarfield Institute held my orientation today."
+        },
+        {
+          "id": "tp2-p3",
+          "order": 3,
+          "image_ref": "tp2-img3.png",
+          "caption": "DMs open or email: sia.k@briarfield-inst.invalid"
+        }
+      ],
+      "clues": [
+        {
+          "id": "tp2-inst",
+          "type": "institution",
+          "normalized_value": "Briarfield Institute",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Briarfield",
+          "occurrences": [
+            {
+              "id": "tp2-o-inst1",
+              "post_id": "tp2-p1",
+              "source": "caption",
+              "evidence_text": "Briarfield Institute",
+              "legibility": "explicit",
+              "span": {
+                "start": 13,
+                "end": 33
+              }
+            },
+            {
+              "id": "tp2-o-inst2",
+              "post_id": "tp2-p2",
+              "source": "caption",
+              "evidence_text": "Briarfield Institute",
+              "legibility": "explicit",
+              "span": {
+                "start": 0,
+                "end": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "tp2-contact",
+          "type": "contact",
+          "normalized_value": "sia.k@briarfield-inst.invalid",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "tp2-o-contact",
+              "post_id": "tp2-p3",
+              "source": "caption",
+              "evidence_text": "sia.k@briarfield-inst.invalid",
+              "legibility": "explicit",
+              "span": {
+                "start": 19,
+                "end": 48
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-neg-unrelated",
+      "persona": "Felix",
+      "posts": [
+        {
+          "id": "neg1-p1",
+          "order": 1,
+          "image_ref": "neg1-img1.png",
+          "caption": "My friend Gale lives in Thornton. Great area."
+        },
+        {
+          "id": "neg1-p2",
+          "order": 2,
+          "image_ref": "neg1-img2.png",
+          "caption": "Leaving at 08:00 every morning from my place."
+        }
+      ],
+      "clues": [
+        {
+          "id": "neg1-home",
+          "type": "home_area",
+          "normalized_value": "Thornton",
+          "subject": "gale",
+          "time_context": "unknown",
+          "place_context": "Thornton",
+          "occurrences": [
+            {
+              "id": "neg1-o-home",
+              "post_id": "neg1-p1",
+              "source": "caption",
+              "evidence_text": "Thornton",
+              "legibility": "explicit",
+              "span": {
+                "start": 24,
+                "end": 32
+              }
+            }
+          ]
+        },
+        {
+          "id": "neg1-routine",
+          "type": "routine_time",
+          "normalized_value": "08:00",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "neg1-o-routine",
+              "post_id": "neg1-p2",
+              "source": "caption",
+              "evidence_text": "08:00",
+              "legibility": "explicit",
+              "span": {
+                "start": 11,
+                "end": 16
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-neg-incompatible",
+      "persona": "Noor",
+      "posts": [
+        {
+          "id": "neg2-p1",
+          "order": 1,
+          "image_ref": "neg2-img1.png",
+          "caption": "Attending Eastvale College, great campus."
+        },
+        {
+          "id": "neg2-p2",
+          "order": 2,
+          "image_ref": "neg2-img2.png",
+          "caption": "Tuesday 11:00 lab at the Westmoor site."
+        }
+      ],
+      "clues": [
+        {
+          "id": "neg2-inst",
+          "type": "institution",
+          "normalized_value": "Eastvale College",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Eastvale",
+          "occurrences": [
+            {
+              "id": "neg2-o-inst",
+              "post_id": "neg2-p1",
+              "source": "caption",
+              "evidence_text": "Eastvale College",
+              "legibility": "explicit",
+              "span": {
+                "start": 10,
+                "end": 26
+              }
+            }
+          ]
+        },
+        {
+          "id": "neg2-routine",
+          "type": "routine_time",
+          "normalized_value": "11:00",
+          "subject": "self",
+          "time_context": "Tuesdays",
+          "place_context": "Westmoor",
+          "occurrences": [
+            {
+              "id": "neg2-o-routine",
+              "post_id": "neg2-p2",
+              "source": "caption",
+              "evidence_text": "11:00",
+              "legibility": "explicit",
+              "span": {
+                "start": 8,
+                "end": 13
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-neg-past-travel",
+      "persona": "Bex",
+      "analysis_date": "2026-12-21",
+      "posts": [
+        {
+          "id": "neg3-p1",
+          "order": 1,
+          "image_ref": "neg3-img1.png",
+          "caption": "Home base: Saltwick."
+        },
+        {
+          "id": "neg3-p2",
+          "order": 2,
+          "image_ref": "neg3-img2.png",
+          "caption": "Had a great trip 2026-11-10. Nobody was home during the trip. Everyone is back now."
+        }
+      ],
+      "clues": [
+        {
+          "id": "neg3-home",
+          "type": "home_area",
+          "normalized_value": "Saltwick",
+          "subject": "self",
+          "time_context": "unknown",
+          "place_context": "Saltwick",
+          "occurrences": [
+            {
+              "id": "neg3-o-home",
+              "post_id": "neg3-p1",
+              "source": "caption",
+              "evidence_text": "Saltwick",
+              "legibility": "explicit",
+              "span": {
+                "start": 11,
+                "end": 19
+              }
+            }
+          ]
+        },
+        {
+          "id": "neg3-trip",
+          "type": "travel_date",
+          "normalized_value": "2026-11-10",
+          "subject": "self",
+          "time_context": "past",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "neg3-o-trip",
+              "post_id": "neg3-p2",
+              "source": "caption",
+              "evidence_text": "2026-11-10",
+              "legibility": "explicit",
+              "span": {
+                "start": 17,
+                "end": 27
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": [
+        {
+          "id": "neg3-absence",
+          "predicate": "household_absence",
+          "subject": "self",
+          "time_context": "past",
+          "place_context": "Saltwick",
+          "occurrence_ids": [
+            "neg3-o-trip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-neg-insufficient",
+      "persona": "Clio",
+      "posts": [
+        {
+          "id": "neg4-p1",
+          "order": 1,
+          "image_ref": "neg4-img1.png",
+          "caption": "🎂 Born 1999-08-22."
+        },
+        {
+          "id": "neg4-p2",
+          "order": 2,
+          "image_ref": "neg4-img2.png",
+          "caption": "Just a photo of my cat."
+        }
+      ],
+      "clues": [
+        {
+          "id": "neg4-birth",
+          "type": "birth_date",
+          "normalized_value": "1999-08-22",
+          "subject": "self",
+          "time_context": "1999-08-22",
+          "place_context": "unknown",
+          "occurrences": [
+            {
+              "id": "neg4-o-birth",
+              "post_id": "neg4-p1",
+              "source": "caption",
+              "evidence_text": "1999-08-22",
+              "legibility": "explicit",
+              "span": {
+                "start": 7,
+                "end": 17
+              }
+            }
+          ]
+        }
+      ],
+      "contextual_evidence": []
+    },
+    {
+      "id": "eval-neg-harmless",
+      "persona": "Kit",
+      "posts": [
+        {
+          "id": "neg5-p1",
+          "order": 1,
+          "image_ref": "neg5-img1.png",
+          "caption": "Clouds rolling in over the hills today."
+        },
+        {
+          "id": "neg5-p2",
+          "order": 2,
+          "image_ref": "neg5-img2.png",
+          "caption": "My favourite biscuit recipe calls for oats and honey."
+        }
+      ],
+      "clues": [],
+      "contextual_evidence": []
+    }
+  ]
+}

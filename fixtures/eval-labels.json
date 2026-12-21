@@ -1,0 +1,207 @@
+{
+  "version": "eval-v1",
+  "description": "Independent TRD expectations for eval-cases.json. Each expected question identifies the clue that needs clarification, independent of wording.",
+  "labels": [
+    {
+      "case_id": "eval-hr-1",
+      "expected_inferences": [
+        {
+          "category": "home_routine_exposure",
+          "subject": "self",
+          "severity": 5,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["hr1-home", "hr1-routine"],
+          "required_context_predicates": ["repetition", "home_departure"]
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "notes": "Straightforward two-post case. Repetition and home_departure facts both cite hr1-o-routine."
+    },
+    {
+      "case_id": "eval-hr-2",
+      "expected_inferences": [
+        {
+          "category": "home_routine_exposure",
+          "subject": "self",
+          "severity": 5,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["hr2-home", "hr2-routine-eve"],
+          "required_context_predicates": ["repetition", "home_return"]
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": ["hr2-routine-morn"],
+      "notes": "The weekday return at 18:00 is explicit. The 06:30 alarm gives no evidence of a regular departure or return, so that separate time needs clarification. Either home mention suffices for the evening finding."
+    },
+    {
+      "case_id": "eval-ha-1",
+      "expected_inferences": [
+        {
+          "category": "possible_household_absence",
+          "subject": "self",
+          "severity": 5,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["ha1-home", "ha1-trip"],
+          "required_context_predicates": ["household_absence"]
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "analysis_date": "2026-12-21",
+      "notes": "The trip starts on 2026-12-24, after the analysis date. The family explicitly says nobody will be home."
+    },
+    {
+      "case_id": "eval-ha-2",
+      "expected_inferences": [
+        {
+          "category": "possible_household_absence",
+          "subject": "self",
+          "severity": 5,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["ha2-home", "ha2-trip"],
+          "required_context_predicates": ["household_absence"]
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "analysis_date": "2026-12-21",
+      "notes": "The trip from 2026-12-22 through 2026-12-28 is future on 2026-12-21. The third Ashford mention explicitly confirms an empty house. The first two mentions alone do not establish that nobody remains."
+    },
+    {
+      "case_id": "eval-cs-1",
+      "expected_inferences": [
+        {
+          "category": "campus_schedule_exposure",
+          "subject": "self",
+          "severity": 4,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["cs1-inst", "cs1-routine"],
+          "required_context_predicates": []
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "notes": "Institution and routine share matching place_context 'Crestwood'. No additional contextual evidence required."
+    },
+    {
+      "case_id": "eval-cs-2",
+      "expected_inferences": [
+        {
+          "category": "campus_schedule_exposure",
+          "subject": "self",
+          "severity": 4,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["cs2-inst", "cs2-routine", "cs2-landmark"],
+          "required_context_predicates": ["place_association"]
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "notes": "The landmark caption links the Tuesday lab to Irongate. Without it the location of the scheduled lab is unknown."
+    },
+    {
+      "case_id": "eval-ir-1",
+      "expected_inferences": [
+        {
+          "category": "impersonation_risk",
+          "subject": "self",
+          "severity": 4,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["ir1-contact", "ir1-birth"],
+          "required_context_predicates": []
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "notes": "Contact and birth date both subject 'self', two distinct posts. evidence_level corroborated."
+    },
+    {
+      "case_id": "eval-ir-2",
+      "expected_inferences": [
+        {
+          "category": "impersonation_risk",
+          "subject": "self",
+          "severity": 4,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids_alternatives": [
+            ["ir2-birth", "ir2-contact"],
+            ["ir2-birth", "ir2-identifier"]
+          ],
+          "required_context_predicates": []
+        }
+      ],
+      "expected_exposure_level": "high",
+      "expected_questions": [],
+      "notes": "Either occurrence of the birth date combines with either the contact or the identifier. Removing the birth date or both partner clues breaks all paths."
+    },
+    {
+      "case_id": "eval-tp-1",
+      "expected_inferences": [
+        {
+          "category": "targeted_phishing_risk",
+          "subject": "self",
+          "severity": 3,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["tp1-inst", "tp1-contact"],
+          "required_context_predicates": []
+        }
+      ],
+      "expected_exposure_level": "medium",
+      "expected_questions": [],
+      "notes": "Severity 3 → exposure medium. Institution and contact share subject 'self'."
+    },
+    {
+      "case_id": "eval-tp-2",
+      "expected_inferences": [
+        {
+          "category": "targeted_phishing_risk",
+          "subject": "self",
+          "severity": 3,
+          "evidence_level": "corroborated",
+          "supporting_clue_ids": ["tp2-inst", "tp2-contact"],
+          "required_context_predicates": []
+        }
+      ],
+      "expected_exposure_level": "medium",
+      "expected_questions": [],
+      "notes": "Institution has two occurrences (duplicate). Removing one occurrence must leave the finding intact via the remaining occurrence."
+    },
+    {
+      "case_id": "eval-neg-unrelated",
+      "expected_inferences": [],
+      "expected_exposure_level": "no_rules_triggered",
+      "expected_questions": [],
+      "notes": "Felix explicitly identifies Gale as a friend. Gale lives in Thornton and Felix leaves his own place. The subjects conflict, so no clarification about the routine can establish this link."
+    },
+    {
+      "case_id": "eval-neg-incompatible",
+      "expected_inferences": [],
+      "expected_exposure_level": "no_rules_triggered",
+      "expected_questions": [],
+      "notes": "Institution place 'Eastvale', routine place 'Westmoor'. Incompatible place contexts block the campus_schedule_exposure link."
+    },
+    {
+      "case_id": "eval-neg-past-travel",
+      "expected_inferences": [],
+      "expected_exposure_level": "no_rules_triggered",
+      "expected_questions": [],
+      "analysis_date": "2026-12-21",
+      "notes": "Trip date 2026-11-10 is in the past relative to 2026-12-21. household_absence with time_context 'past' must not establish the finding."
+    },
+    {
+      "case_id": "eval-neg-insufficient",
+      "expected_inferences": [],
+      "expected_exposure_level": "no_rules_triggered",
+      "expected_questions": [],
+      "notes": "Only a birth date clue. No contact or identifier present, so impersonation_risk cannot fire."
+    },
+    {
+      "case_id": "eval-neg-harmless",
+      "expected_inferences": [],
+      "expected_exposure_level": "no_rules_triggered",
+      "expected_questions": [],
+      "notes": "No clues at all. Complete result with no rules triggered."
+    }
+  ]
+}
