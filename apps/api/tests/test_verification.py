@@ -262,14 +262,19 @@ def test_incomplete_reanalysis_never_confirms_removal(readings, monkeypatch, fai
 
         monkeypatch.setattr(service, "extract_batch", missing)
     else:
-        original = MockProvider.extract
+        # A valid empty response can now be supplemented from the caption.
+        # Simulate a genuine loss of untouched evidence after both paths run.
+        original = extraction.validate_extraction
 
-        def missing_birth(self, post, *args, **kwargs):
+        def missing_birth(raw, post, *args, **kwargs):
+            result, tentative = original(raw, post, *args, **kwargs)
             if extraction.recognize.call_count > 5 and post.id == "p4":
-                return json.dumps({"post_id": post.id, "clues": []})
-            return original(self, post, *args, **kwargs)
+                assert [clue.type for clue in result.clues] == ["birth_date"]
+                result.clues.clear()
+                kwargs["supplement"].clear()
+            return result, tentative
 
-        monkeypatch.setattr(MockProvider, "extract", missing_birth)
+        monkeypatch.setattr(extraction, "validate_extraction", missing_birth)
     run = service.run(confirmed=True, as_of=TODAY)
     assert run.result.status == "incomplete" and run.result.after.exposure_level is None
     assert (
@@ -280,6 +285,8 @@ def test_incomplete_reanalysis_never_confirms_removal(readings, monkeypatch, fai
     assert len(run.reports) == 2 and "not for output" not in str(run.diagnostics())
     if failure == "timeout":
         assert run.reports[1].posts[-1].attempts == 2
+    if failure == "unrelated":
+        assert run.reasons == ["unreadable_or_missing_evidence"]
 
 
 def test_local_region_ocr_overrules_a_clean_provider_answer(readings, monkeypatch):

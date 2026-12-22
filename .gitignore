@@ -5,6 +5,7 @@
 *.log
 uploads/
 /artifacts/phase4/
+/artifacts/evaluation/live/
 
 # Web
 node_modules/

@@ -58,6 +58,7 @@ class Run:
                                 "post_id",
                                 "attempts",
                                 "issues",
+                                "request_trace",
                                 "duration_ms",
                                 "error",
                                 "ocr_status",

@@ -7,7 +7,8 @@ from collections.abc import Mapping
 from typing import Protocol
 
 from app.contracts import ExtractionResult, Post
-from app.validation.normalization import explicit_ownership
+from app.contracts.evidence import Contract, Identifier
+from app.validation.normalization import caption_values, explicit_ownership
 
 from .failures import ProviderError
 from .ocr import OcrResult
@@ -15,10 +16,19 @@ from .proposals import Proposal, Rejection, parse_proposal
 
 REQUEST_BUDGET_MS = 15_000
 MIN_REQUEST_MS = 10_000
+OUTPUT_TOKENS = 4096
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+
+
+class RequestTrace(Contract):
+    provider: Identifier
+    model: str
+    post_id: Identifier | None
 
 
 class Provider(Protocol):
     name: str
+    model: str
 
     def extract(
         self,
@@ -35,6 +45,7 @@ class MockProvider:
     """Offline exercise of the pipeline using OCR words and literal caption phrases."""
 
     name = "mock"
+    model = "mock"
 
     def extract(
         self,
@@ -80,15 +91,14 @@ class MockProvider:
                     box=word.box.model_dump(),
                 )
 
-        pattern = r"(?:I|My friend (\w+)) was born on (\d{4}-\d{2}-\d{2})\b"
-        for match in re.finditer(pattern, post.caption):
+        for item in caption_values(post.caption):
             add(
-                "birth_date",
-                match[2],
-                match[1] or "self",
+                item.kind,
+                post.caption[item.start : item.end],
+                item.subject,
                 source="caption",
                 legibility="explicit",
-                span={"start": match.start(2), "end": match.end(2)},
+                span={"start": item.start, "end": item.end},
             )
         return json.dumps(
             {"post_id": post.id, "clues": clues, "contextual_evidence": []}
@@ -103,9 +113,16 @@ when no clues are supported. Do not output IDs, offsets or normalized values.
 Use 'self' for explicit author ownership, otherwise a clear subject or 'unknown'.
 Use 'unknown' for missing time_context and place_context. Do not guess.
 For birth dates quote only the date. Use the caption for subject context.
+For routine_time quote only the clock including AM or PM if present. Keep the
+schedule in time_context and cite explicit recurring or place facts separately.
 Generic group or club labels do not establish institutional affiliation.
+When a caption explicitly links enrollment or residence to a sign, quote the
+legible name from the image as institution or home_area for that subject.
+The caption reference is context. Visiting a landmark does not imply residence.
 For source caption, copy the value verbatim as evidence_text, without surrounding
 punctuation or reformatting. Omit box. Caption evidence does not require OCR.
+Quote only an explicitly owned contact value, never a sentence referring to a card.
+Only label a date as birth_date when the text explicitly identifies it as such.
 For source image, copy exact legible OCR words and their normalized box (x,y,width,height).
 Never claim image text absent from the OCR. Use source visual only for a non-text
 vehicle or landmark, with that generic type as evidence_text and a proposed box.
@@ -113,18 +130,40 @@ Only include explicit contextual facts. Each occurrence_indices list must refer
 to supporting entries in clues by zero-based index. Never cite visual entries."""
 
 
-class GeminiProvider:
-    name = "gemini"
+def post_text(post: Post, ocr: OcrResult) -> str:
+    return json.dumps(
+        {
+            "post_id": post.id,
+            "caption": post.caption,
+            "ocr": [{"text": w.text, "box": w.box.model_dump()} for w in ocr.words],
+        },
+        ensure_ascii=False,
+    )
 
-    def __init__(self, settings: Mapping[str, str | None] = os.environ) -> None:
-        if settings.get("UNSHWN_ENABLE_LIVE_GEMINI") != "1":
-            raise ProviderError("live_disabled")
-        self._key = (settings.get("GEMINI_API_KEY") or "").strip()
-        self.model = (
-            settings.get("GEMINI_MODEL", "gemini-3.1-flash-lite") or ""
-        ).strip()
-        if not self._key or not self.model:
-            raise ProviderError("missing_configuration")
+
+def check_timeout(timeout_ms: int) -> None:
+    if (
+        type(timeout_ms) is not int
+        or not MIN_REQUEST_MS <= timeout_ms <= REQUEST_BUDGET_MS
+    ):
+        raise ProviderError("provider_failed", "invalid_timeout")
+
+
+class StructuredProvider:
+    """Both transports propose observations. Only local code assigns identities."""
+
+    name: str
+    model: str
+
+    def generate(
+        self,
+        inputs: list[tuple[Post, bytes, OcrResult]],
+        *,
+        instruction: str,
+        schema: dict,
+        timeout_ms: int,
+    ) -> str:
+        raise NotImplementedError
 
     def extract(
         self,
@@ -135,22 +174,54 @@ class GeminiProvider:
         timeout_ms: int = REQUEST_BUDGET_MS,
         retry_hint: str = "",
     ) -> ExtractionResult:
-        # HttpOptions.timeout also sets Gemini's server deadline.
+        raw = self.generate(
+            [(post, png, ocr)],
+            instruction=INSTRUCTION + retry_hint,
+            schema=Proposal.model_json_schema(),
+            timeout_ms=timeout_ms,
+        )
+        return parse_proposal(raw, post)
+
+
+class GeminiProvider(StructuredProvider):
+    name = "gemini"
+
+    def __init__(self, settings: Mapping[str, str | None] = os.environ) -> None:
+        if settings.get("UNSHWN_ENABLE_LIVE_GEMINI") != "1":
+            raise ProviderError("live_disabled")
+        self._key = (settings.get("GEMINI_API_KEY") or "").strip()
+        self.model = (settings.get("GEMINI_MODEL", GEMINI_MODEL) or "").strip()
         if (
-            type(timeout_ms) is not int
-            or not MIN_REQUEST_MS <= timeout_ms <= REQUEST_BUDGET_MS
+            not self._key
+            or not re.fullmatch(r"[A-Za-z0-9_./-]{1,128}", self.model)
+            or self.model == self._key
         ):
-            raise ProviderError("provider_failed", "invalid_timeout")
+            raise ProviderError("missing_configuration")
+
+    def generate(
+        self,
+        inputs: list[tuple[Post, bytes, OcrResult]],
+        *,
+        instruction: str,
+        schema: dict,
+        timeout_ms: int,
+    ) -> str:
+        """Shared Gemini transport. Each caller validates its own response schema."""
+        # HttpOptions.timeout also sets Gemini's server deadline.
+        check_timeout(timeout_ms)
         # The public app and offline command do not import or initialize the SDK.
         import httpx2
         from google import genai
         from google.genai import errors, types
 
-        data = {
-            "post_id": post.id,
-            "caption": post.caption,
-            "ocr": [{"text": w.text, "box": w.box.model_dump()} for w in ocr.words],
-        }
+        contents = []
+        for post, png, ocr in inputs:
+            contents.extend(
+                [
+                    types.Part.from_text(text=post_text(post, ocr)),
+                    types.Part.from_bytes(data=png, mime_type="image/png"),
+                ]
+            )
         try:
             with genai.Client(
                 api_key=self._key,
@@ -160,19 +231,16 @@ class GeminiProvider:
             ) as client:
                 response = client.models.generate_content(
                     model=self.model,
-                    contents=[
-                        types.Part.from_text(text=json.dumps(data, ensure_ascii=False)),
-                        types.Part.from_bytes(data=png, mime_type="image/png"),
-                    ],
+                    contents=contents,
                     config=types.GenerateContentConfig(
-                        system_instruction=INSTRUCTION + retry_hint,
+                        system_instruction=instruction,
                         automatic_continuation=False,
                         response_mime_type="application/json",
-                        response_json_schema=Proposal.model_json_schema(),
+                        response_json_schema=schema,
                         automatic_function_calling=types.AutomaticFunctionCallingConfig(
                             disable=True
                         ),
-                        max_output_tokens=4096,
+                        max_output_tokens=OUTPUT_TOKENS,
                     ),
                 )
                 if not response.candidates:
@@ -213,4 +281,4 @@ class GeminiProvider:
             RuntimeError,
         ) as exc:
             raise ProviderError.from_sdk(exc) from None
-        return parse_proposal(raw, post)
+        return raw

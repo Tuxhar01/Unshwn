@@ -1,0 +1,248 @@
+{
+  "eval-hr-1": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card1.png",
+      "caption": "Home in the neighbourhood on this sign after the morning run."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Leaving home at 07:30 every weekday for class."
+    }
+  ],
+  "eval-hr-2": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card2.png",
+      "caption": "I live in the neighbourhood on this sign. Home before sunrise."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Millhaven is home. Back every weekday at 18:00."
+    },
+    {
+      "id": "p3",
+      "order": 3,
+      "image_ref": "sky3.png",
+      "caption": "My 06:30 alarm never fails."
+    }
+  ],
+  "eval-ha-1": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card3.png",
+      "caption": "Home sweet home in the town on this sign."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Whole family flying out to visit cousins 2026-12-24. Nobody home for the week!"
+    }
+  ],
+  "eval-ha-2": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card4.png",
+      "caption": "Grew up in the town on this sign, still live here."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Ashford neighbours, we are all away 2026-12-22/2026-12-28 for winter break."
+    },
+    {
+      "id": "p3",
+      "order": 3,
+      "image_ref": "sky3.png",
+      "caption": "Our house in Ashford will be empty the whole time."
+    }
+  ],
+  "eval-cs-1": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card5.png",
+      "caption": "My first year at the university on this sign. So excited!"
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Lecture at Crestwood every Monday at 09:00. Never miss it."
+    }
+  ],
+  "eval-cs-2": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card6.png",
+      "caption": "I enrolled at the college on my card this semester."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Lab sessions on Tuesdays at 14:00."
+    },
+    {
+      "id": "p3",
+      "order": 3,
+      "image_ref": "sky3.png",
+      "caption": "Irongate south gate is my shortcut to Tuesday lab on campus."
+    }
+  ],
+  "eval-ir-1": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card7.png",
+      "caption": "I'm Mira. My email is on this card."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "🎂 I'm Mira. Born 1998-07-04."
+    }
+  ],
+  "eval-ir-2": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card8.png",
+      "caption": "My student ID is on this card."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "My email is dani.orr@example.invalid"
+    },
+    {
+      "id": "p3",
+      "order": 3,
+      "image_ref": "sky3.png",
+      "caption": "🎂 Born 2001-03-15. Turning 25 this year!"
+    },
+    {
+      "id": "p4",
+      "order": 4,
+      "image_ref": "sky4.png",
+      "caption": "My birth date 2001-03-15 goes on the club roster."
+    }
+  ],
+  "eval-tp-1": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card9.png",
+      "caption": "I study at the academy on this sign."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Best way to reach me: owen.h@halcyon-academy.invalid"
+    }
+  ],
+  "eval-tp-2": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card10.png",
+      "caption": "I now attend the institute on this sign."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Briarfield Institute held my orientation today."
+    },
+    {
+      "id": "p3",
+      "order": 3,
+      "image_ref": "sky3.png",
+      "caption": "DMs open or email: sia.k@briarfield-inst.invalid"
+    }
+  ],
+  "eval-neg-unrelated": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card11.png",
+      "caption": "My friend Gale lives in the town on this sign. Great area."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Leaving at 08:00 every morning from my place."
+    }
+  ],
+  "eval-neg-incompatible": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card12.png",
+      "caption": "I attend the college on this sign. Great campus."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Tuesday 11:00 lab at the Westmoor site."
+    }
+  ],
+  "eval-neg-past-travel": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "card13.png",
+      "caption": "The town on this sign is my home base."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Had a great trip 2026-11-10. Nobody was home during the trip. Everyone is back now."
+    }
+  ],
+  "eval-neg-insufficient": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "sky1.png",
+      "caption": "🎂 Born 1999-08-22."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "Just a photo of my cat."
+    }
+  ],
+  "eval-neg-harmless": [
+    {
+      "id": "p1",
+      "order": 1,
+      "image_ref": "sky1.png",
+      "caption": "Clouds rolling in over the hills today."
+    },
+    {
+      "id": "p2",
+      "order": 2,
+      "image_ref": "sky2.png",
+      "caption": "My favourite biscuit recipe calls for oats and honey."
+    }
+  ]
+}

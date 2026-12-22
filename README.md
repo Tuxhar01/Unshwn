@@ -47,6 +47,47 @@ To score a future baseline offline, add `--baseline PATH` to the benchmark comma
 
 Saved predictions receive their own scores. They provide no source paths for evidence coverage. An end-to-end comparison still requires independent extraction and full pipeline runs on the same posts. These fixtures contain placeholder image references.
 
+## Paired vision evaluation
+
+The private CLI reuses all 15 fictional cases in a separate multimodal variant. The [input manifest](fixtures/eval-media/posts.json) contains 36 posts. Thirteen first-post clues moved from captions to synthetic text cards. Four text-free landscapes fill the other image slots. The [source overrides](fixtures/eval-media-labels.json) apply only during scoring. The original offline benchmark stays separate.
+
+Use the API development environment with English Tesseract. Read the private provider instructions below before opting in. Only eligible adults may confirm these fictional inputs. Never substitute personal data. The live CLI checks the entire approved manifest and PNGs, performs local OCR and prints the request budget before sending anything. The default plan reads no credentials and makes no provider requests.
+
+```powershell
+$py = '.\apps\api\.venv\Scripts\python.exe'
+$pilot = @('--confirm-fictional', '--run-id', 'pilot', '--cases', 'eval-ir-1', 'eval-cs-1', 'eval-neg-unrelated')
+& $py -m app.evaluation @pilot
+```
+
+The pilot uses six per-post requests and three single-prompt requests. Allow up to 15 requests with retries. With Gemini, omitting `--cases` selects the full dataset with 51 expected requests and an upper bound of 87. The pipeline permits one validation or timeout retry per post within its batch deadline. The baseline has one request per case and no retries. SDK retries and automatic continuation are disabled for both.
+
+Both methods are pinned to one provider and model for the entire run, including retries and resumes. Gemini is the default. Use a separate run ID for Groq. Both providers must use the same cases for a fair comparison. Groq rejects any selection containing the four-image `eval-ir-2` before sending anything because the baseline must fit one request. The following Groq plan runs offline.
+
+```powershell
+& $py -m app.evaluation --provider groq --confirm-fictional --run-id groq-check --cases eval-ir-1 eval-cs-1 eval-neg-unrelated
+```
+
+For an authorized Groq run, configure Groq as described below, set `$env:UNSHWN_ENABLE_LIVE_GROQ = '1'` in the process and append `--live --max-requests 15` to that plan. Reset the flag to `'0'` when finished. Include `--provider groq` on resume. The JSON checkpoint records the provider and model in `provenance` and every `attempts[].request_trace` entry. The one-based request numbers in `provider_errors` refer to this ordered list. A multi-post baseline has a null post ID.
+
+Only when ready to incur usage, run the following after a successful plan. Set `GEMINI_API_KEY` privately in the ignored `apps/api/.env` and use `GEMINI_MODEL=gemini-3.1-flash-lite`. The explicit process opt-in, live switch and sufficient per-invocation budget are all required.
+
+```powershell
+$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
+try {
+    & $py -m app.evaluation @pilot --live --max-requests 15
+} finally {
+    $env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
+}
+```
+
+Use `& $py -m app.evaluation @pilot --resume` to estimate remaining requests. Add `--resume` to the live command to retry incomplete methods and skip completed ones. Use a single process per run ID. A different selection, model, implementation, prompt, input, OCR or label digest requires a new run ID. The CLI checkpoints after each method in `artifacts/evaluation/live/pilot/results.json` and `results.md`. A hard process stop can lose the current method and resuming can repeat its requests. Exit codes are 0 for successful planning or completion, 1 for outstanding work and 2 for configuration or input errors.
+
+Both methods use the same cleaned images, neutral post IDs, captions, OCR, analysis date, model and generation settings. The pipeline validates single-post extractions and recomputes findings with the existing rules. The baseline independently predicts all clues and findings in one prompt. Local validation checks its citations without substituting rule outputs. Only an unambiguous self-introduction in the supplied captions can link a named subject to `self`.
+
+For new runs, compare `attempts[].diagnostics.expected` and `predicted` in the JSON checkpoint. A null prediction means the method did not complete. Each clue includes its post, source, type, normalized length and case-specific value fingerprint. Caption spans are half-open Unicode offsets. Image boxes come from validated OCR. Compare fingerprints within a case and inspect the pinned fixture at the recorded location. Named subjects are pseudonymized. The baseline records when an explicit introduction resolved the subject. `provider_errors` retains sanitized request categories and status codes, including recovered retries. Raw responses, captions, credentials and provider messages are excluded. Older checkpoints lack these diagnostics and require a new run ID for new measurements.
+
+Clue matches require the same post, source, type and normalized value, counting repeated occurrences separately. Findings match by category and normalized subject within a case. Accuracy is the fraction of complete cases with exactly the expected findings, including controls. Coverage measures traceable findings. A baseline citation must locate both required clue types in validated sources. Scores use each method's completed cases, so check the denominators before comparing. Timings cover preprocessing through prediction validation and include earlier failed attempts. Failure rates use failed method attempts over attempts and provider failures over request attempts. Undefined rates appear as `null` or `undefined`. No fresh edit verification is performed.
+
 ## Phase 4 end-to-end proof
 
 Use the local Tesseract setup below. From the repository root, run both passes with the offline provider and inspect the exported images. The negative control applies only the first action and should exit with code 1 because another occurrence survives.
@@ -147,6 +188,19 @@ try {
 ```
 
 The CLI requires both the live switch and the environment opt-in. Tests replace the Gemini transport and never need a key. The real OCR test skips when Tesseract is unavailable.
+
+### Optional Groq vision
+
+Set `GROQ_API_KEY` privately in the ignored `apps/api/.env` and keep `GROQ_MODEL=qwen/qwen3.8-27b`. Leave `UNSHWN_ENABLE_LIVE_GROQ=0` until ready. The existing API development dependencies include the HTTP client. Only the approved fictional fixtures may be sent. Groq receives the same cleaned PNGs, post IDs, captions and OCR with boxes. The two-pass verification command stays on Gemini for live checks.
+
+For private extraction, set `$env:UNSHWN_ENABLE_LIVE_GROQ = '1'` and add one of these options to the live extraction command above. Reset the flag after use.
+
+- `--provider groq` selects Groq alone. No Gemini key is needed.
+- `--groq-fallback` requires both providers enabled and configured. Gemini gets the first attempt. A transport timeout, transient connection failure or HTTP 408, 429, 500, 502, 503 or 504 can use the sole retry slot for Groq within the same batch deadline. A Gemini rate limit moves later posts in that batch to Groq. Authentication, permission, invalid request and evidence failures never trigger a switch. An invalid extraction can only retry with the same provider. The report labels mixed runs and lists the provider and model for each post attempt in `request_trace`.
+
+Groq lists [Qwen 3.8 27B](https://console.groq.com/docs/model/qwen/qwen3.8-27b) in preview with [strict JSON Schema support](https://console.groq.com/docs/structured-outputs). For caption clues the wire format requires an explicit null box. Local schema and evidence checks still apply. [Vision limits](https://console.groq.com/docs/vision) are three images per request, 2,048 input tokens per image and a 20 MB request limit. The documented [free organization limits](https://console.groq.com/docs/rate-limits) are 10 requests/minute, 100 requests/day, 8,000 tokens/minute and 200,000 tokens/day. Check the organization's actual limits. Image tokens alone can exhaust the minute budget during the pilot. The runner stops on quota exhaustion and supports resume.
+
+Groq [retains usage metadata](https://console.groq.com/docs/your-data). Ordinary inference content is not retained by default. Reliability or abuse logs may retain it for up to 30 days, longer if legally required. Eligible organizations can enable zero data retention in Data Controls. [Section 4.2 of the services agreement](https://console.groq.com/docs/legal/services-agreement) requires customer permission or instruction for training or fine-tuning on inputs or outputs.
 
 ### Diagnose selected posts
 

@@ -3,6 +3,7 @@
 import re
 from collections.abc import Sequence
 from datetime import date
+from typing import Literal, NamedTuple
 
 from app.contracts import ExtractionResult, Post, TextSpan
 from app.extraction.proposals import Rejection
@@ -58,6 +59,58 @@ def birth_date(text: str, path: str) -> tuple[str, TextSpan]:
     except ValueError:
         raise Rejection("unsupported_claim", path, "invalid_birth_date") from None
     return normalized, TextSpan(start=match.start(), end=match.end())
+
+
+# Match the full token in the original source, including a possible meridiem.
+# A quote that omits "PM" or starts in the middle of a clock is insufficient.
+_CLOCK = re.compile(
+    r"(?<![\w:/+.-])(?P<hour>[0-9]{1,2})(?::(?P<minute>[0-9]{2}))?"
+    r"(?P<period>[^\S\n]*(?:[ap]m|[ap]\.m\.?)(?!\w))?+(?![\w:/]|[.,][0-9])",
+    re.IGNORECASE,
+)
+_RANGE_LEFT = re.compile(
+    r"\d(?:\s*[ap]\.?m\.?)?\s*(?:[-–—/]|to|or|and)\s*$", re.IGNORECASE
+)
+_RANGE_RIGHT = re.compile(
+    r"\s*(?:(?:[-–—/+]|to|or|and)\s*(?:\d|noon\b|midnight\b)|"
+    r"(?:(?:[-–—/+]|or|and)\s*)?[ap]\.?m\b)",
+    re.IGNORECASE,
+)
+
+
+def routine_time(
+    text: str, path: str, span: TextSpan | None = None
+) -> tuple[str, TextSpan]:
+    """One literal 24-hour HH:MM or 12-hour clock. Never infer AM/PM from prose."""
+    start, end = (span.start, span.end) if span else (0, len(text))
+    matches = [
+        m
+        for m in _CLOCK.finditer(text)
+        if m.start() < end and m.end() > start and (m["minute"] or m["period"])
+    ]
+    if len(matches) != 1:
+        raise Rejection("unsupported_claim", path, "expected_one_routine_time")
+    clock = matches[0]
+    if (
+        clock.start() < start
+        or clock.end() > end
+        or _RANGE_LEFT.search(text[: clock.start()])
+        or _RANGE_RIGHT.match(text[clock.end() :])
+    ):
+        raise Rejection("unsupported_claim", path, "ambiguous_routine_time")
+
+    hour = int(clock["hour"])
+    minute = int(clock["minute"] or 0)
+    if minute > 59 or hour > 23:
+        raise Rejection("unsupported_claim", path, "invalid_routine_time")
+    if clock["period"]:
+        if not 1 <= hour <= 12:
+            raise Rejection("unsupported_claim", path, "invalid_routine_time")
+        pm = clock["period"].strip().casefold().startswith("p")
+        hour = hour % 12 + (12 if pm else 0)
+    elif len(clock["hour"]) != 2:
+        raise Rejection("unsupported_claim", path, "ambiguous_routine_time")
+    return f"{hour:02d}:{minute:02d}", TextSpan(start=clock.start(), end=clock.end())
 
 
 _INSTITUTION = {
@@ -154,6 +207,151 @@ def introductions(caption: str) -> list[tuple[str, int, int]]:
     ]
 
 
+class CaptionValue(NamedTuple):
+    kind: Literal["birth_date", "contact"]
+    start: int
+    end: int
+    subject: str
+    value: str
+
+    @property
+    def key(self) -> tuple[str, int, int]:
+        return self.kind, self.start, self.end
+
+
+# Match a declaration and its value together. A possessive elsewhere in the
+# caption (for instance, a reference to a card) cannot own a different token.
+_START = r"(?:^|(?<=[.!;\n]))[^\w\n\"'‘’“”]*"
+_END = r"(?=[ \t]*(?:[.!;](?:\s|$)|\n|$))"
+_SEPARATOR = r"(?:[ \t]*[:=][ \t]*|[ \t]+)"
+_EMAIL = (
+    r"[a-zA-Z0-9_+%-]+(?:\.[a-zA-Z0-9_+%-]+)*@"
+    r"(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}"
+)
+_CONTACT_DECLARATION = re.compile(
+    _START
+    + r"(?i:my (?:friend (?P<friend>[^\W\d_]+)['’]s )?(?:own |personal |work )?"
+    + rf"(?:e-?mail(?: address)?|contact)(?: is)?{_SEPARATOR}|(?:email|contact|reach) me at[ \t]+)"
+    + rf"(?P<value>{_EMAIL})"
+    + _END
+)
+# Existing model-only phone contacts still need an exact, explicitly owned value.
+_PHONE_DECLARATION = re.compile(
+    _START
+    + rf"(?:my (?:phone(?: number)?|number)(?: is)?{_SEPARATOR}|call me at[ \t]+)"
+    + r"(?P<value>\+?[0-9][0-9 ()-]{5,24}[0-9])"
+    + _END,
+    re.IGNORECASE,
+)
+
+
+def owned_phone(caption: str, start: int, end: int) -> bool:
+    return any(
+        match.span("value") == (start, end)
+        and 7 <= sum(c.isdigit() for c in match["value"]) <= 15
+        and not _DATE.fullmatch(match["value"])
+        for match in _PHONE_DECLARATION.finditer(caption)
+    )
+
+
+_BIRTH_DECLARATION = re.compile(
+    _START
+    + r"(?:I was born|my (?:date of birth|birth ?date|birthday|DOB)(?: is)?"
+    + r"|my friend (?P<friend>[^\W\d_]+) was born|(?P<short>born))(?: on)?"
+    + rf"{_SEPARATOR}(?P<value>{_DATE.pattern})"
+    + _END,
+    re.IGNORECASE,
+)
+
+
+def caption_values(caption: str) -> list[CaptionValue]:
+    """Return only explicit, unambiguous declarations in original code points."""
+    values = []
+    intros = introductions(caption)
+    for pattern in (_CONTACT_DECLARATION, _BIRTH_DECLARATION):
+        for match in pattern.finditer(caption):
+            friend = match["friend"]
+            if friend and (
+                not friend[0].isupper() or friend.casefold() in {"self", "unknown"}
+            ):
+                continue
+            owner = friend or "self"
+            token = match["value"]
+            if pattern is _CONTACT_DECLARATION:
+                if len(token) <= 254 and len(token.partition("@")[0]) <= 64:
+                    values.append(
+                        CaptionValue("contact", *match.span("value"), owner, token)
+                    )
+                continue
+            if match["short"]:
+                # A standalone "Born ..." needs an immediately preceding introduction.
+                if len(intros) != 1 or intros[0][2] > match.start():
+                    continue
+                if caption[intros[0][2] : match.start()].strip() not in {".", "!", ""}:
+                    continue
+            try:
+                value, _ = birth_date(token, "$.caption")
+            except Rejection:
+                continue
+            values.append(
+                CaptionValue("birth_date", *match.span("value"), owner, value)
+            )
+
+    # Multiple inconsistent declarations do not establish one person's birthday.
+    dates: dict[str, set[str]] = {}
+    for item in values:
+        if item.kind == "birth_date":
+            dates.setdefault(item.subject.casefold(), set()).add(item.value)
+    return sorted(
+        (
+            v
+            for v in values
+            if v.kind != "birth_date" or len(dates[v.subject.casefold()]) == 1
+        ),
+        key=lambda v: v.start,
+    )
+
+
+def distinguish_namesakes(
+    posts: Sequence[Post],
+    results: Sequence[ExtractionResult],
+    *,
+    friend_signs: frozenset[str] = frozenset(),
+) -> None:
+    """Keep explicit friends distinct even when a name is also the author's alias."""
+    names = {name for post in posts for name, _, _ in introductions(post.caption)}
+    if not names:
+        return
+    for post, result in zip(posts, results, strict=True):
+        friends = [
+            v
+            for v in caption_values(post.caption)
+            if v.subject != "self" and v.subject.casefold() in names
+        ]
+        qualified = {}
+        for clue in result.clues:
+            if clue.subject.casefold() in names and any(
+                o.id in friend_signs for o in clue.occurrences
+            ):
+                clue.subject = f"friend {clue.subject}"
+                qualified.update({o.id: clue.subject for o in clue.occurrences})
+            for friend in friends:
+                if clue.type == friend.kind and any(
+                    o.span and o.span.start <= friend.start and friend.end <= o.span.end
+                    for o in clue.occurrences
+                ):
+                    clue.subject = f"friend {friend.subject}"
+                    qualified.update({o.id: clue.subject for o in clue.occurrences})
+        for fact in result.contextual_evidence:
+            owner = qualified.get(fact.occurrence_ids[0])
+            if (
+                owner
+                and owner.casefold() == f"friend {fact.subject.casefold()}"
+                and all(qualified.get(oid) == owner for oid in fact.occurrence_ids)
+            ):
+                fact.subject = owner
+
+
 def resolve_sources(
     posts: Sequence[Post], results: Sequence[ExtractionResult]
 ) -> list[ExtractionResult]:
@@ -166,16 +364,10 @@ def resolve_sources(
         result = original.model_copy(deep=True)
         post = sources[result.post_id]
         caption = post.caption
+        declarations = {v.key: v.subject for v in caption_values(caption)}
         subjects = {}
         for clue in result.clues:
             subject = clue.subject.strip().casefold()
-            if clue.type in _OWN and subject in {"self", alias}:
-                if len(names) <= 1 and explicit_ownership(clue.type, caption):
-                    clue.subject = "self"
-                elif subject == "self":
-                    clue.subject = "unknown"
-                for occurrence in clue.occurrences:
-                    subjects[occurrence.id] = clue.subject
             if clue.type == "birth_date":
                 for occurrence in clue.occurrences:
                     if occurrence.span is None:
@@ -186,6 +378,26 @@ def resolve_sources(
                         start=start + local.start, end=start + local.end
                     )
                     occurrence.evidence_text = occurrence.span.slice(caption)
+            if clue.type in _OWN and subject in {"self", alias}:
+                owned = all(
+                    (
+                        declarations.get((clue.type, o.span.start, o.span.end))
+                        == "self"
+                        or (
+                            clue.type == "contact"
+                            and owned_phone(caption, o.span.start, o.span.end)
+                        )
+                    )
+                    if o.span
+                    else explicit_ownership(clue.type, caption)
+                    for o in clue.occurrences
+                )
+                if len(names) <= 1 and owned:
+                    clue.subject = "self"
+                elif subject == "self":
+                    clue.subject = "unknown"
+                for occurrence in clue.occurrences:
+                    subjects[occurrence.id] = clue.subject
         for fact in result.contextual_evidence:
             if fact.subject.strip().casefold() in {"self", alias}:
                 linked = {subjects.get(oid) for oid in fact.occurrence_ids}

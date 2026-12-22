@@ -15,7 +15,7 @@ from app.contracts import (
     Selection,
     TippingPoint,
 )
-from app.validation.normalization import birth_date, introductions
+from app.validation.normalization import birth_date, introductions, routine_time
 
 from .rules import direct, evaluate, exposure, key
 
@@ -45,6 +45,7 @@ def _support_keys(result: RecomputeResult) -> dict:
 class Scenario:
     def __init__(self, data: PrivateRecomputeInput, *, as_of: date):
         self.data = PrivateRecomputeInput.model_validate(data)
+        captions = {post.id: post.caption for post in self.data.posts}
         for clue in self.data.clues:
             for occurrence in clue.occurrences:
                 if (
@@ -53,11 +54,15 @@ class Scenario:
                 ):
                     continue
                 quote = occurrence.evidence_text
-                value = (
-                    birth_date(quote, "$.evidence_text")[0]
-                    if clue.type == "birth_date"
-                    else quote
-                )
+                value = quote
+                if clue.type == "birth_date":
+                    value = birth_date(quote, "$.evidence_text")[0]
+                elif clue.type == "routine_time":
+                    value = routine_time(
+                        captions[occurrence.post_id] if occurrence.span else quote,
+                        "$.evidence_text",
+                        occurrence.span,
+                    )[0]
                 if key(value) != key(clue.normalized_value):
                     raise ValueError("unsubstantiated evidence value")
         self.as_of = as_of

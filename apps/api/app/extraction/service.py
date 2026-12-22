@@ -15,13 +15,26 @@ from app.contracts import (
     PrivateRecomputeInput,
 )
 from app.contracts.evidence import Contract
-from app.validation.extraction import merge_clues, validate_extraction
-from app.validation.normalization import resolve_sources, specific_institution
+from app.validation.extraction import CaptionOrigin, merge_clues, validate_extraction
+from app.validation.normalization import (
+    distinguish_namesakes,
+    resolve_sources,
+    specific_institution,
+)
+from app.validation.signs import SignContext, bind_sign
 
+from .groq import GroqProvider
 from .images import InvalidImage, preprocess
 from .ocr import OcrError, OcrResult, recognize
 from .proposals import Rejection, schema_rejection
-from .providers import MIN_REQUEST_MS, REQUEST_BUDGET_MS, Provider, ProviderError
+from .providers import (
+    MIN_REQUEST_MS,
+    REQUEST_BUDGET_MS,
+    GeminiProvider,
+    Provider,
+    ProviderError,
+    RequestTrace,
+)
 
 BATCH_BUDGET_MS = 44_000
 BATCH_CLEANUP_MS = 1_000
@@ -41,7 +54,12 @@ class AttemptIssue(Contract):
     provider_status: str | None = None
     provider_reason: str | None = None
     retry: Literal[
-        "validation", "transient", "exhausted", "budget_exhausted", "not_retryable"
+        "validation",
+        "transient",
+        "fallback",
+        "exhausted",
+        "budget_exhausted",
+        "not_retryable",
     ]
 
 
@@ -51,6 +69,7 @@ class PostRun(Contract):
     error: str | None = None
     duration_ms: int = 0
     attempts: int = 0
+    request_trace: list[RequestTrace] = Field(default_factory=list)
     issues: list[AttemptIssue] = Field(default_factory=list)
     width: int | None = None
     height: int | None = None
@@ -65,6 +84,8 @@ class PostRun(Contract):
     provenance: dict[str, Literal["ocr", "caption", "model_visual"]] = Field(
         default_factory=dict
     )
+    caption_origins: dict[str, CaptionOrigin] = Field(default_factory=dict)
+    sign_context: SignContext | None = None
 
 
 class ExtractionReport(Contract):
@@ -102,7 +123,10 @@ def _record_result(
     for clue in result.clues:
         for occurrence in clue.occurrences:
             run.provenance[occurrence.id] = "ocr" if occurrence.box else "caption"
-        if clue.type == "institution" and not specific_institution(
+        if run.sign_context and run.sign_context.is_reference(clue):
+            run.sign_context.references.append(clue)
+            uncertain.update(o.id for o in clue.occurrences)
+        elif clue.type == "institution" and not specific_institution(
             clue.normalized_value
         ):
             run.tentative_institutions.append(clue)
@@ -131,6 +155,7 @@ def _request(
     ocr: OcrResult,
     provider: Provider,
     deadline: float,
+    fallback: GroqProvider | None = None,
 ) -> None:
     retry_hint = ""
     # Validation and transport failures share one retry slot and batch deadline.
@@ -145,13 +170,19 @@ def _request(
                 run.error = "batch_budget_exhausted"
             return
         run.attempts = attempt
+        run.request_trace.append(
+            RequestTrace(provider=provider.name, model=provider.model, post_id=post.id)
+        )
         error = "invalid_extraction"
         failure = None
         try:
             raw = provider.extract(
                 post, png, ocr, timeout_ms=timeout_ms, retry_hint=retry_hint
             )
-            result, tentative = validate_extraction(raw, post, ocr)
+            origins = {}
+            result, tentative = validate_extraction(raw, post, ocr, supplement=origins)
+            sign_context = bind_sign(post, ocr, result)
+            result.validate_against(post)
         except (TimeoutError, ProviderError) as exc:
             if isinstance(exc, TimeoutError):
                 failure = ProviderError("provider_timeout", "transport_timeout")
@@ -171,11 +202,17 @@ def _request(
                 run.error = "batch_budget_exhausted"
                 return
             run.error = None
+            run.sign_context = sign_context
+            run.caption_origins = origins
             _record_result(run, result, tentative)
             return
 
         run.error = error
-        if error == "provider_timeout":
+        if attempt == 1 and fallback and failure and failure.allows_fallback():
+            # The secondary uses the only retry slot, with a freshly capped timeout.
+            provider = fallback
+            retry = "fallback"
+        elif error == "provider_timeout":
             retry = "transient"
         elif error == "invalid_extraction":
             retry = "validation"
@@ -203,7 +240,7 @@ def _request(
                 provider_reason=failure.provider_reason if failure else None,
             )
         )
-        if retry not in {"validation", "transient"}:
+        if retry not in {"validation", "transient", "fallback"}:
             return
 
 
@@ -214,6 +251,7 @@ def _extract_one(
     *,
     deadline: float | None = None,
     ocr_results: dict[str, OcrResult] | None = None,
+    fallback: GroqProvider | None = None,
 ) -> PostRun:
     run = PostRun(post_id=post.id)
     start = perf_counter()
@@ -238,7 +276,7 @@ def _extract_one(
             run.error = "ocr_low_quality"
             return run
 
-        _request(run, post, image.png, ocr, provider, deadline)
+        _request(run, post, image.png, ocr, provider, deadline, fallback)
     except InvalidImage:
         run.error = "invalid_image"
     except OcrError as exc:
@@ -260,7 +298,13 @@ def extract_batch(
     *,
     diagnostic_ids: set[str] | None = None,
     ocr_results: dict[str, OcrResult] | None = None,
+    fallback: GroqProvider | None = None,
 ) -> ExtractionReport:
+    if fallback is not None and not (
+        isinstance(provider, GeminiProvider) and isinstance(fallback, GroqProvider)
+    ):
+        raise ValueError("fallback_requires_gemini_and_groq")
+    primary = provider.name
     start = perf_counter()
     deadline = start + BATCH_BUDGET_MS / 1000
     ordered = sorted(batch.posts, key=lambda post: post.order)
@@ -280,8 +324,17 @@ def extract_batch(
                 provider,
                 deadline=deadline,
                 ocr_results=ocr_results,
+                fallback=fallback,
             )
             quota_exhausted = run.error == "quota_exhausted"
+            if fallback and run.issues and run.issues[0].retry == "fallback":
+                # Don't keep hitting a rate-limited primary for later posts.
+                if run.issues[0].category == "quota_exhausted":
+                    provider, fallback = fallback, None
+                elif quota_exhausted:
+                    # Only the secondary ran out of quota.
+                    fallback = None
+                    quota_exhausted = False
         runs.append(run)
 
     results = [run.result for run in runs if run.result is not None]
@@ -291,6 +344,14 @@ def extract_batch(
         status = "diagnostic_complete"
     elif len(results) == len(ordered):
         status = "complete"
+        friend_signs = frozenset(
+            r.sign_context.image_occurrence_id
+            for r in runs
+            if r.sign_context
+            and r.sign_context.subject != "self"
+            and r.sign_context.image_occurrence_id
+        )
+        distinguish_namesakes(ordered, results, friend_signs=friend_signs)
         results = resolve_sources(ordered, results)
         evidence = PrivateRecomputeInput(
             posts=ordered,
@@ -300,7 +361,11 @@ def extract_batch(
             ],
         )
     return ExtractionReport(
-        provider=provider.name,
+        provider="mixed"
+        if any(
+            request.provider != primary for run in runs for request in run.request_trace
+        )
+        else primary,
         status=status,
         posts=runs,
         duration_ms=_elapsed(start),

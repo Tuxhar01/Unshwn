@@ -1,0 +1,10 @@
+{
+  "version": "eval-v1",
+  "description": "These planted occurrences move from caption to image in the multimodal variant. All other occurrences retain their source and post order.",
+  "image_occurrences": [
+    "hr1-o-home", "hr2-o-home1", "ha1-o-home", "ha2-o-home1",
+    "cs1-o-inst", "cs2-o-inst", "ir1-o-contact", "ir2-o-ident",
+    "tp1-o-inst", "tp2-o-inst1", "neg1-o-home", "neg2-o-inst",
+    "neg3-o-home"
+  ]
+}

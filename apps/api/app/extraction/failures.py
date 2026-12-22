@@ -70,7 +70,9 @@ _INCOMPLETE = {
     "safety_blocked",
     "recitation_blocked",
     "content_blocked",
+    "unexpected_model",
 }
+_TRANSIENT_HTTP = {408, 429, 500, 502, 503, 504}
 
 
 def _status(value: object) -> int | None:
@@ -88,7 +90,11 @@ class ProviderError(Exception):
         code = _known(code, _CODES) or "provider_failed"
         super().__init__(code)
         self.reason = (
-            _known(reason, _INCOMPLETE | {"invalid_timeout", "transport_timeout"})
+            _known(
+                reason,
+                _INCOMPLETE
+                | {"invalid_timeout", "transport_timeout", "image_limit", "body_limit"},
+            )
             or "provider_failed"
         )
         self.category = "incomplete_response" if self.reason in _INCOMPLETE else code
@@ -101,6 +107,30 @@ class ProviderError(Exception):
             self.http_status = int(reason[5:])
             self.reason = reason
             self.category = _HTTP_CATEGORIES.get(self.http_status, code)
+
+    def allows_fallback(self) -> bool:
+        """Fail closed on conflicting SDK details, including bad keys or arguments."""
+        if (
+            self.provider_status
+            not in {
+                None,
+                "DEADLINE_EXCEEDED",
+                "RESOURCE_EXHAUSTED",
+                "INTERNAL",
+                "UNAVAILABLE",
+            }
+            or self.provider_reason
+            not in {None, "RATE_LIMIT_EXCEEDED", "QUOTA_EXCEEDED"}
+            or self.provider_code not in _TRANSIENT_HTTP | {None}
+        ):
+            return False
+        if self.http_status is not None:
+            return self.http_status in _TRANSIENT_HTTP
+        return self.category in {"provider_timeout", "quota_exhausted"} or (
+            self.category == "transport_error"
+            and self.exception_class
+            in {"ConnectError", "ReadError", "WriteError", "RemoteProtocolError"}
+        )
 
     @classmethod
     def from_sdk(cls, exc: Exception) -> "ProviderError":

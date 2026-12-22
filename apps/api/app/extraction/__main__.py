@@ -10,6 +10,7 @@ from pathlib import Path
 
 from app.contracts import PrivateDevelopmentInput
 
+from .groq import GroqProvider
 from .images import MAX_BYTES
 from .providers import GeminiProvider, MockProvider, ProviderError
 from .service import extract_batch
@@ -54,15 +55,23 @@ def require_approved(batch: PrivateDevelopmentInput, images: dict[str, bytes]) -
 
 
 def live_provider(
-    batch: PrivateDevelopmentInput, images: dict[str, bytes]
-) -> GeminiProvider:
+    batch: PrivateDevelopmentInput,
+    images: dict[str, bytes],
+    *,
+    provider: str = "gemini",
+) -> GeminiProvider | GroqProvider:
     # Check the entire in-memory batch before loading configuration or sending post one.
     require_approved(batch, images)
 
     from dotenv import dotenv_values
 
     local = dotenv_values(API_ENV, encoding="utf-8-sig", interpolate=False)
-    return GeminiProvider(ChainMap(os.environ, local))
+    settings = ChainMap(os.environ, local)
+    if provider == "groq":
+        return GroqProvider(settings)
+    if provider != "gemini":
+        raise ValueError("invalid_provider")
+    return GeminiProvider(settings)
 
 
 def main() -> int:
@@ -76,7 +85,13 @@ def main() -> int:
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Send each sanitized fixture image, caption and OCR words to Gemini.",
+        help="Send each sanitized fixture image, caption and OCR words to the selected provider.",
+    )
+    parser.add_argument("--provider", choices=("gemini", "groq"), default="gemini")
+    parser.add_argument(
+        "--groq-fallback",
+        action="store_true",
+        help="Allow Groq to use Gemini's retry slot on transient failures or rate limits.",
     )
     parser.add_argument(
         "--diagnose",
@@ -86,6 +101,10 @@ def main() -> int:
         help="Run only the named approved posts and print sanitized diagnostics without evidence.",
     )
     args = parser.parse_args()
+    if args.groq_fallback and (not args.live or args.provider != "gemini"):
+        parser.error("--groq-fallback requires --live with Gemini primary")
+    if args.provider == "groq" and not args.live:
+        parser.error("--provider groq requires --live")
     selection = set(args.diagnose) if args.diagnose else None
     try:
         batch, images = load_fixture(confirmed=args.confirm_fictional)
@@ -95,12 +114,23 @@ def main() -> int:
         ):
             parser.error("expected distinct approved fixture post IDs")
         # Fingerprint the original, complete batch even for a single diagnostic post.
-        provider = live_provider(batch, images) if args.live else MockProvider()
+        provider = (
+            live_provider(batch, images, provider=args.provider)
+            if args.live
+            else MockProvider()
+        )
+        fallback = (
+            live_provider(batch, images, provider="groq")
+            if args.groq_fallback
+            else None
+        )
     except ProviderError as exc:
         parser.error(str(exc))
     except (OSError, ValueError):
         parser.error("invalid or unavailable fictional fixture")
-    report = extract_batch(batch, images, provider, diagnostic_ids=selection)
+    report = extract_batch(
+        batch, images, provider, diagnostic_ids=selection, fallback=fallback
+    )
     if selection is not None:
         output = report.model_dump(
             include={
@@ -113,6 +143,7 @@ def main() -> int:
                         "status",
                         "error",
                         "attempts",
+                        "request_trace",
                         "issues",
                         "ocr_status",
                         "duration_ms",
@@ -123,6 +154,7 @@ def main() -> int:
         output["evidence"] = None
         for item, run in zip(output["posts"], report.posts, strict=True):
             item["clue_count"] = len(run.result.clues) if run.result else None
+            item["caption_origins"] = list(run.caption_origins.values())
         print(json.dumps(output, indent=2))
     else:
         sys.stdout.buffer.write(

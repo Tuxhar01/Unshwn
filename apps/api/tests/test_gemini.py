@@ -624,7 +624,9 @@ def test_diagnostic_timeout_and_invalid_answer_stay_incomplete(
         and mismatch["issues"][1]["reason"] == "quote_not_found"
     )
     assert mismatch["clue_count"] is None
-    assert success["status"] == "complete" and success["clue_count"] == 0
+    # The last response is valid but empty. The caption states a friend's birth date.
+    assert success["status"] == "complete" and success["clue_count"] == 1
+    assert success["caption_origins"] == ["deterministic"]
     assert transport.call_count == 5
 
 

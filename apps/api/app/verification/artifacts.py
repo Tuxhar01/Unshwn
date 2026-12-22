@@ -8,6 +8,7 @@ from app.contracts import SavedRun, VerificationResult
 from app.contracts.evidence import Contract
 from app.extraction.__main__ import fingerprint, load_fixture, require_approved
 from app.extraction.images import preprocess
+from app.extraction.providers import RequestTrace
 from app.redaction.engine import apply
 
 from .bindings import analysis_version, check_derivative
@@ -18,6 +19,7 @@ ARTIFACTS = Path(__file__).resolve().parents[4] / "artifacts" / "phase4"
 
 class Record(Contract):
     provider: Literal["mock", "gemini"]
+    request_trace: list[list[RequestTrace]] | None = None
     analysis_date: str
     region_ocr: dict[str, Literal["empty"]]
     verification: VerificationResult
@@ -76,6 +78,10 @@ def save(run: Run, root: Path = ARTIFACTS) -> tuple[Path, str]:
     """Only validated evidence and metadata-free pixels leave memory."""
     record = Record(
         provider=run.provider,
+        request_trace=[
+            [request for post in report.posts for request in post.request_trace]
+            for report in run.reports
+        ],
         analysis_date=run.as_of.isoformat(),
         region_ocr=run.regions,
         verification=run.result,
