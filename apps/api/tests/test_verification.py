@@ -230,6 +230,90 @@ def readings(monkeypatch):
     return items
 
 
+@pytest.mark.parametrize("broken_second", [False, True])
+def test_batch_verification_requires_two_fresh_complete_passes(
+    readings, monkeypatch, broken_second, export_root
+):
+    calls = []
+    original = MockProvider.generate
+
+    def record(self, inputs, **kwargs):
+        calls.append(inputs)
+        if broken_second and len(calls) > 1:
+            return json.dumps({"posts": []})
+        return original(self, inputs, **kwargs)
+
+    monkeypatch.setattr(MockProvider, "generate", record)
+    run = service.run(confirmed=True, as_of=TODAY, mode="batch")
+    before, after = run.reports
+    assert extraction.recognize.call_count == len(readings) == 10
+    assert before.mode == after.mode == "batch"
+    assert len(before.requests) == 1 and len(after.requests) == (
+        2 if broken_second else 1
+    )
+    assert all(len(items) == 5 for items in calls)
+    assert [(p.id, p.order, p.caption) for p, _, _ in calls[0]] == [
+        (p.id, p.order, p.caption) for p, _, _ in calls[1]
+    ]
+    assert [
+        png != edited
+        for (_, png, _), (_, edited, _) in zip(calls[0], calls[1], strict=True)
+    ] == [True, True, False, False, False]
+    assert calls[0][0][2].words and not calls[1][0][2].words
+    if broken_second:
+        assert calls[1] == calls[2] and after.evidence is None
+        assert (
+            run.result.status == "incomplete"
+            and run.result.after.exposure_level is None
+        )
+        assert not run.result.fix.verified and not run.result.fix.inferences_removed
+    else:
+        assert run.label == "offline_mock_passed"
+        assert run.result.fix.verified and run.result.fix.inferences_removed
+        directory, receipt = save(run, export_root)
+        saved = replay(directory, receipt=receipt, expected=binding(run.result))
+        assert saved.mode == "batch" and saved.verification.status == "saved"
+        assert saved.request_trace == [before.requests, after.requests]
+
+
+def test_batch_verification_rejects_a_pass_from_another_mode(readings, monkeypatch):
+    def wrong_mode(*args, **kwargs):
+        report = extraction.extract_batch(*args, **kwargs)
+        if extraction.recognize.call_count == len(readings):
+            report.mode = "per-post"
+        return report
+
+    monkeypatch.setattr(service, "extract_batch", wrong_mode)
+    run = service.run(confirmed=True, as_of=TODAY, mode="batch")
+    assert all(r.status == "complete" for r in run.reports)
+    assert run.result.status == "incomplete" and not run.result.fix.verified
+
+
+def test_partial_fresh_evidence_cannot_verify_removal(readings, monkeypatch):
+    original = MockProvider.generate
+
+    def mixed_second_pass(self, inputs, **kwargs):
+        payload = json.loads(original(self, inputs, **kwargs))
+        if not inputs[0][2].words:
+            payload["posts"][0]["clues"].append(
+                {
+                    "type": "birth_date",
+                    "subject": "self",
+                    "time_context": "unknown",
+                    "place_context": "unknown",
+                    "source": "caption",
+                    "evidence_text": "1990-05-10",
+                }
+            )
+        return json.dumps(payload)
+
+    monkeypatch.setattr(MockProvider, "generate", mixed_second_pass)
+    run = service.run(confirmed=True, as_of=TODAY, mode="batch")
+    assert run.reports[1].partial and run.diagnostics()["passes"][1]["partial"]
+    assert run.result.status == "incomplete" and run.result.after.exposure_level is None
+    assert not run.result.fix.verified and not run.result.fix.inferences_removed
+
+
 @pytest.mark.parametrize(
     "failure", ["ocr", "region", "timeout", "missing", "unrelated"]
 )

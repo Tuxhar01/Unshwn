@@ -7,7 +7,7 @@ from app.contracts import Action, Analysis, Fix, VerificationResult
 from app.extraction.__main__ import live_provider, load_fixture, require_approved
 from app.extraction.ocr import OcrError, recognize
 from app.extraction.providers import MockProvider
-from app.extraction.service import ExtractionReport, extract_batch
+from app.extraction.service import ExtractionReport, Mode, extract_batch
 from app.inference.service import Scenario, version
 from app.intervention.solver import solve
 from app.redaction.engine import edited_region
@@ -46,13 +46,16 @@ class Run:
     def diagnostics(self) -> dict:
         return {
             "provider": self.provider,
+            "mode": self.reports[0].mode,
             "outcome": self.label,
             "reasons": self.reasons,
             "passes": [
                 r.model_dump(
                     include={
                         "status": True,
+                        "partial": True,
                         "duration_ms": True,
+                        "batch_request": True,
                         "posts": {
                             "__all__": {
                                 "post_id",
@@ -104,6 +107,7 @@ def run(
     live: bool = False,
     first_action_only: bool = False,
     as_of: date | None = None,
+    mode: Mode = "per-post",
 ) -> Run:
     if first_action_only and live:
         raise ValueError("partial checks are offline only")
@@ -112,7 +116,9 @@ def run(
     require_approved(batch, images)
     provider = live_provider(batch, images) if live else MockProvider()
     original_ocr = {}
-    original = extract_batch(batch, images, provider, ocr_results=original_ocr)
+    original = extract_batch(
+        batch, images, provider, ocr_results=original_ocr, mode=mode
+    )
     reports = [original]
     scenario = Scenario.from_extraction(batch, original, as_of=today)
     baseline = scenario.recompute()
@@ -149,7 +155,11 @@ def run(
         )
         return Run(result, reports, regions, reasons, changes, today)
 
-    if not scenario.complete:
+    if (
+        not scenario.complete
+        or original.mode != mode
+        or original.provider != provider.name
+    ):
         return finish("incomplete", ["original_extraction_incomplete"])
     plan = solve(scenario)
     actions = plan.actions[:1] if first_action_only else plan.actions
@@ -167,12 +177,18 @@ def run(
     except ValueError:
         return finish("incomplete", ["edit_not_applied"])
     fresh_ocr = {}
-    fresh = extract_batch(derivative, edited.images, provider, ocr_results=fresh_ocr)
+    fresh = extract_batch(
+        derivative, edited.images, provider, ocr_results=fresh_ocr, mode=mode
+    )
     reports.append(fresh)
     rebuilt = Scenario.from_extraction(derivative, fresh, as_of=today)
-    if not rebuilt.complete or [(p.id, p.order) for p in derivative.posts] != [
-        (p.id, p.order) for p in batch.posts
-    ]:
+    if (
+        fresh.mode != mode
+        or fresh.provider != original.provider
+        or not rebuilt.complete
+        or [(p.id, p.order) for p in derivative.posts]
+        != [(p.id, p.order) for p in batch.posts]
+    ):
         return finish("incomplete", ["edited_extraction_incomplete"])
     after = bound_analysis(rebuilt.recompute(), derivative, edited.images)
     if set(original_ocr) != set(fresh_ocr) or len(fresh_ocr) != len(batch.posts):

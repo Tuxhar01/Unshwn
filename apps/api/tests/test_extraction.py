@@ -51,11 +51,29 @@ def test_normalization_preserves_the_original_unicode_date_token(sample, token):
     clue["occurrences"][0].update(
         evidence_text=quote, span={"start": len(prefix), "end": len(post.caption)}
     )
-    original, _ = validate_extraction(json.dumps(payload), post, EMPTY)
+    original, _ = validate_extraction(json.dumps(payload), post, EMPTY, supplement={})
     (resolved,) = resolve_sources([post], [original])
     assert original.clues[0].occurrences[0].evidence_text == quote
     assert resolved.clues[0].normalized_value == "2000-02-29"
     target = resolved.clues[0].occurrences[0]
+    assert target.span.slice(post.caption) == target.evidence_text == token
+
+
+def test_standalone_validation_narrows_birth_date_immediately(sample):
+    post = sample[0].posts[2]
+    token = "February 29, 2000"
+    quote = f"I was born on {token}."
+    prefix = "🎂 🎉 Hi! "
+    post.caption = prefix + quote
+    payload = json.loads(MockProvider().extract(post, b"", EMPTY))
+    clue = payload["clues"][0]
+    clue["normalized_value"] = quote
+    clue["occurrences"][0].update(
+        evidence_text=quote, span={"start": len(prefix), "end": len(post.caption)}
+    )
+    standalone, _ = validate_extraction(json.dumps(payload), post, EMPTY)
+    target = standalone.clues[0].occurrences[0]
+    assert standalone.clues[0].normalized_value == "2000-02-29"
     assert target.span.slice(post.caption) == target.evidence_text == token
 
 

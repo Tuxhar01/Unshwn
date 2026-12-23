@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from time import perf_counter
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from pydantic import Field, ValidationError
 
@@ -13,35 +13,56 @@ from app.contracts import (
     Post,
     PrivateDevelopmentInput,
     PrivateRecomputeInput,
+    TextSpan,
 )
 from app.contracts.evidence import Contract
-from app.validation.extraction import CaptionOrigin, merge_clues, validate_extraction
+from app.validation.context import validate_batch_facts
+from app.validation.extraction import (
+    CaptionOrigin,
+    independent_clues,
+    merge_clues,
+    validate_extraction,
+)
 from app.validation.normalization import (
     distinguish_namesakes,
+    introductions,
     resolve_sources,
     specific_institution,
 )
-from app.validation.signs import SignContext, bind_sign
+from app.validation.signs import SignContext, bind_sign, describe_sign
 
 from .groq import GroqProvider
 from .images import InvalidImage, preprocess
 from .ocr import OcrError, OcrResult, recognize
-from .proposals import Rejection, schema_rejection
+from .proposals import (
+    BatchProposal,
+    PostEvidence,
+    Rejection,
+    parse_batch,
+    schema_rejection,
+)
 from .providers import (
+    BATCH_INSTRUCTION,
     MIN_REQUEST_MS,
     REQUEST_BUDGET_MS,
     GeminiProvider,
+    PreparedPost,
     Provider,
     ProviderError,
     RequestTrace,
+    StructuredProvider,
+    check_group,
 )
 
 BATCH_BUDGET_MS = 44_000
 BATCH_CLEANUP_MS = 1_000
+Mode = Literal["per-post", "batch"]
+MODES = ("per-post", "batch")
 
 
 class AttemptIssue(Contract):
     attempt: int
+    kind: Literal["validation", "provider"]
     category: str
     field: str
     reason: str
@@ -63,19 +84,23 @@ class AttemptIssue(Contract):
     ]
 
 
-class PostRun(Contract):
-    post_id: str
-    status: Literal["complete", "incomplete"] = "incomplete"
+class RequestLog(Contract):
     error: str | None = None
-    duration_ms: int = 0
     attempts: int = 0
     request_trace: list[RequestTrace] = Field(default_factory=list)
     issues: list[AttemptIssue] = Field(default_factory=list)
+
+
+class PostRun(RequestLog):
+    post_id: str
+    status: Literal["complete", "incomplete"] = "incomplete"
+    duration_ms: int = 0
     width: int | None = None
     height: int | None = None
     gps_present: bool | None = None
     ocr_status: str = "not_run"
     result: ExtractionResult | None = None
+    retained_clues: list[ExtractedClue] = Field(default_factory=list)
     tentative_visuals: list[ExtractedClue] = Field(default_factory=list)
     tentative_institutions: list[ExtractedClue] = Field(default_factory=list)
     tentative_contextual_evidence: list[ContextualEvidence] = Field(
@@ -86,14 +111,24 @@ class PostRun(Contract):
     )
     caption_origins: dict[str, CaptionOrigin] = Field(default_factory=dict)
     sign_context: SignContext | None = None
+    fact_spans: dict[str, TextSpan] = Field(default_factory=dict)
 
 
 class ExtractionReport(Contract):
     provider: str
+    mode: Mode = "per-post"
+    batch_request: RequestLog | None = None
     status: Literal["complete", "incomplete", "diagnostic_complete"]
     posts: list[PostRun]
     duration_ms: int
     evidence: PrivateRecomputeInput | None
+    partial: bool = False
+
+    @property
+    def requests(self) -> list[RequestTrace]:
+        if self.batch_request is not None:
+            return self.batch_request.request_trace
+        return [t for post in self.posts for t in post.request_trace]
 
 
 def _elapsed(start: float) -> int:
@@ -113,9 +148,79 @@ def _request_timeout(remaining_ms: int) -> int | None:
     return min(REQUEST_BUDGET_MS, usable_ms // 1000 * 1000)
 
 
-def _record_result(
-    run: PostRun, result: ExtractionResult, visuals: list[ExtractedClue]
-) -> None:
+class _Validated(NamedTuple):
+    result: ExtractionResult
+    visuals: list[ExtractedClue]
+    origins: dict[str, CaptionOrigin]
+    sign: SignContext | None
+    anchors: dict[str, TextSpan]
+
+
+def _validate_post(
+    item: PreparedPost, proposal: PostEvidence, aliases: set[str]
+) -> _Validated:
+    post, _, ocr = item
+    origins = {}
+    context = describe_sign(post)
+    try:
+        raw, spans = proposal.bind(post)
+        result, visuals = validate_extraction(
+            raw,
+            post,
+            ocr,
+            supplement=origins,
+            sign_reference=context.span
+            if context and context.kind == "home_area"
+            else None,
+        )
+        sign = bind_sign(post, ocr, result, context)
+        for index, clue in enumerate(result.clues):
+            if clue.type == "home_area" and any(
+                o.box and (not sign or sign.image_occurrence_id != o.id)
+                for o in clue.occurrences
+            ):
+                raise Rejection(
+                    "unsupported_claim", f"$.clues[{index}]", "unconfirmed_residence"
+                )
+        result.validate_against(post)
+        anchors = {}
+        if spans is not None:
+            anchors = validate_batch_facts(result, post, spans, aliases)
+    except Rejection as exc:
+        if proposal.response_index is None:
+            raise
+        raise exc.at_post(proposal.response_index) from None
+    return _Validated(result, visuals, origins, sign, anchors)
+
+
+def _retain_post(item: PreparedPost, proposal: PostEvidence) -> list[ExtractedClue]:
+    post, _, ocr = item
+    clues = independent_clues(proposal, post, ocr)
+    # A failed response cannot establish a new association or affiliation.
+    # Apply the usual sign checks to explicit residential image claims only.
+    sign = describe_sign(post)
+    if sign and sign.kind == "home_area" and any(c.type == "home_area" for c in clues):
+        result = ExtractionResult(post_id=post.id, clues=clues, contextual_evidence=[])
+        bind_sign(post, ocr, result, sign)
+    return [
+        c
+        for c in clues
+        if not (sign and sign.is_reference(c))
+        and not (
+            c.type == "institution" and not specific_institution(c.normalized_value)
+        )
+        and not (
+            c.type == "home_area"
+            and any(
+                o.box and (not sign or sign.image_occurrence_id != o.id)
+                for o in c.occurrences
+            )
+        )
+    ]
+
+
+def _record_result(run: PostRun, validated: _Validated) -> None:
+    result, visuals, run.caption_origins, run.sign_context, run.fact_spans = validated
     # An exact OCR match proves the label exists, not who it identifies.
     run.tentative_visuals = visuals
     trusted = []
@@ -157,6 +262,21 @@ def _request(
     deadline: float,
     fallback: GroqProvider | None = None,
 ) -> None:
+    _send(run, [run], [(post, png, ocr)], provider, deadline, fallback)
+
+
+def _send(
+    run: RequestLog,
+    posts: list[PostRun],
+    inputs: list[PreparedPost],
+    provider: Provider,
+    deadline: float,
+    fallback: GroqProvider | None = None,
+) -> None:
+    grouped = not isinstance(run, PostRun)
+    aliases = {
+        name for post, _, _ in inputs for name, _, _ in introductions(post.caption)
+    }
     retry_hint = ""
     # Validation and transport failures share one retry slot and batch deadline.
     for attempt in (1, 2):
@@ -171,18 +291,41 @@ def _request(
             return
         run.attempts = attempt
         run.request_trace.append(
-            RequestTrace(provider=provider.name, model=provider.model, post_id=post.id)
+            RequestTrace(
+                provider=provider.name,
+                model=provider.model,
+                post_id=None if grouped else inputs[0][0].id,
+            )
         )
         error = "invalid_extraction"
         failure = None
+        proposals = []
+        for target in posts:
+            target.retained_clues = []
         try:
-            raw = provider.extract(
-                post, png, ocr, timeout_ms=timeout_ms, retry_hint=retry_hint
-            )
-            origins = {}
-            result, tentative = validate_extraction(raw, post, ocr, supplement=origins)
-            sign_context = bind_sign(post, ocr, result)
-            result.validate_against(post)
+            if grouped:
+                body = provider.generate(
+                    inputs,
+                    instruction=BATCH_INSTRUCTION + retry_hint,
+                    schema=BatchProposal.model_json_schema(),
+                    timeout_ms=timeout_ms,
+                )
+                proposals = parse_batch(body, [p for p, _, _ in inputs])
+            elif isinstance(provider, StructuredProvider):
+                raw = provider.propose(
+                    inputs[0], timeout_ms=timeout_ms, retry_hint=retry_hint
+                )
+                proposals = [PostEvidence(raw)]
+            else:
+                raw = provider.extract(
+                    *inputs[0], timeout_ms=timeout_ms, retry_hint=retry_hint
+                )
+                proposals = [PostEvidence(raw)]
+            # Validate every post before committing any result, including supplements.
+            validated = [
+                _validate_post(item, proposal, aliases)
+                for item, proposal in zip(inputs, proposals, strict=True)
+            ]
         except (TimeoutError, ProviderError) as exc:
             if isinstance(exc, TimeoutError):
                 failure = ProviderError("provider_timeout", "transport_timeout")
@@ -193,6 +336,15 @@ def _request(
             issue = Rejection(failure.category, "$", failure.reason)
         except Rejection as exc:
             issue = exc
+            # The complete schema and all post assignments must be valid first.
+            # Nothing retained here can enter a normal result or survive a retry.
+            if proposals:
+                for target, item, proposal in zip(
+                    posts, inputs, proposals, strict=True
+                ):
+                    if not _remaining(deadline):
+                        break
+                    target.retained_clues = _retain_post(item, proposal)
         except ValidationError as exc:
             issue = schema_rejection(exc)
         except ValueError:
@@ -202,9 +354,8 @@ def _request(
                 run.error = "batch_budget_exhausted"
                 return
             run.error = None
-            run.sign_context = sign_context
-            run.caption_origins = origins
-            _record_result(run, result, tentative)
+            for target, item in zip(posts, validated, strict=True):
+                _record_result(target, item)
             return
 
         run.error = error
@@ -226,6 +377,7 @@ def _request(
         run.issues.append(
             AttemptIssue(
                 attempt=attempt,
+                kind="provider" if failure else "validation",
                 category=issue.category,
                 field=issue.field,
                 reason=issue.reason,
@@ -244,22 +396,17 @@ def _request(
             return
 
 
-def _extract_one(
+def _prepare(
+    run: PostRun,
     post: Post,
     data: bytes,
-    provider: Provider,
-    *,
-    deadline: float | None = None,
-    ocr_results: dict[str, OcrResult] | None = None,
-    fallback: GroqProvider | None = None,
-) -> PostRun:
-    run = PostRun(post_id=post.id)
+    deadline: float,
+    ocr_results: dict[str, OcrResult] | None,
+) -> PreparedPost | None:
     start = perf_counter()
-    if deadline is None:
-        deadline = start + BATCH_BUDGET_MS / 1000
     if _request_timeout(_remaining(deadline)) is None:
         run.error = "batch_budget_exhausted"
-        return run
+        return None
     try:
         image = preprocess(data, post.image_ref)
         run.width, run.height = image.width, image.height
@@ -267,16 +414,16 @@ def _extract_one(
         remaining = _remaining(deadline)
         if _request_timeout(remaining) is None:
             run.error = "batch_budget_exhausted"
-            return run
+            return None
         ocr = recognize(image, timeout=(remaining - BATCH_CLEANUP_MS) / 1000)
         if ocr_results is not None:
             ocr_results[post.id] = ocr
         run.ocr_status = ocr.status
         if ocr.status == "low_quality":
             run.error = "ocr_low_quality"
-            return run
+            return None
 
-        _request(run, post, image.png, ocr, provider, deadline, fallback)
+        return post, image.png, ocr
     except InvalidImage:
         run.error = "invalid_image"
     except OcrError as exc:
@@ -288,7 +435,54 @@ def _extract_one(
         )
     finally:
         run.duration_ms = _elapsed(start)
+    return None
+
+
+def _extract_one(
+    post: Post,
+    data: bytes,
+    provider: Provider,
+    *,
+    deadline: float | None = None,
+    ocr_results: dict[str, OcrResult] | None = None,
+    fallback: GroqProvider | None = None,
+) -> PostRun:
+    start = perf_counter()
+    if deadline is None:
+        deadline = start + BATCH_BUDGET_MS / 1000
+    run = PostRun(post_id=post.id)
+    prepared = _prepare(run, post, data, deadline, ocr_results)
+    if prepared is not None:
+        _request(run, *prepared, provider, deadline, fallback)
+    run.duration_ms = _elapsed(start)
     return run
+
+
+def _group(
+    ordered: list[Post],
+    images: Mapping[str, bytes],
+    provider: Provider,
+    deadline: float,
+    ocr_results: dict[str, OcrResult] | None,
+) -> tuple[list[PostRun], RequestLog]:
+    runs = [PostRun(post_id=p.id) for p in ordered]
+    log = RequestLog()
+    inputs = []
+    for post, run in zip(ordered, runs, strict=True):
+        prepared = _prepare(
+            run, post, images.get(post.image_ref, b""), deadline, ocr_results
+        )
+        if prepared is None:
+            log.error = "batch_preparation_failed"
+            break
+        inputs.append(prepared)
+    if log.error is None:
+        check_group(provider.name, inputs)
+        _send(log, runs, inputs, provider, deadline)
+    if log.error:
+        for run in runs:
+            run.error = run.error or log.error
+    return runs, log
 
 
 def extract_batch(
@@ -299,7 +493,10 @@ def extract_batch(
     diagnostic_ids: set[str] | None = None,
     ocr_results: dict[str, OcrResult] | None = None,
     fallback: GroqProvider | None = None,
+    mode: Mode = "per-post",
 ) -> ExtractionReport:
+    if mode not in MODES or (mode == "batch" and fallback is not None):
+        raise ValueError("invalid_mode_or_fallback")
     if fallback is not None and not (
         isinstance(provider, GeminiProvider) and isinstance(fallback, GroqProvider)
     ):
@@ -312,30 +509,34 @@ def extract_batch(
         if not diagnostic_ids or not diagnostic_ids.issubset(p.id for p in ordered):
             raise ValueError("invalid diagnostic selection")
         ordered = [post for post in ordered if post.id in diagnostic_ids]
-    runs = []
-    quota_exhausted = False
-    for post in ordered:
-        if quota_exhausted:
-            run = PostRun(post_id=post.id, error="quota_exhausted")
-        else:
-            run = _extract_one(
-                post,
-                images.get(post.image_ref, b""),
-                provider,
-                deadline=deadline,
-                ocr_results=ocr_results,
-                fallback=fallback,
-            )
-            quota_exhausted = run.error == "quota_exhausted"
-            if fallback and run.issues and run.issues[0].retry == "fallback":
-                # Don't keep hitting a rate-limited primary for later posts.
-                if run.issues[0].category == "quota_exhausted":
-                    provider, fallback = fallback, None
-                elif quota_exhausted:
-                    # Only the secondary ran out of quota.
-                    fallback = None
-                    quota_exhausted = False
-        runs.append(run)
+    batch_request = None
+    if mode == "batch":
+        runs, batch_request = _group(ordered, images, provider, deadline, ocr_results)
+    else:
+        runs = []
+        quota_exhausted = False
+        for post in ordered:
+            if quota_exhausted:
+                run = PostRun(post_id=post.id, error="quota_exhausted")
+            else:
+                run = _extract_one(
+                    post,
+                    images.get(post.image_ref, b""),
+                    provider,
+                    deadline=deadline,
+                    ocr_results=ocr_results,
+                    fallback=fallback,
+                )
+                quota_exhausted = run.error == "quota_exhausted"
+                if fallback and run.issues and run.issues[0].retry == "fallback":
+                    # Don't keep hitting a rate-limited primary for later posts.
+                    if run.issues[0].category == "quota_exhausted":
+                        provider, fallback = fallback, None
+                    elif quota_exhausted:
+                        # Only the secondary ran out of quota.
+                        fallback = None
+                        quota_exhausted = False
+            runs.append(run)
 
     results = [run.result for run in runs if run.result is not None]
     evidence = None
@@ -366,7 +567,11 @@ def extract_batch(
             request.provider != primary for run in runs for request in run.request_trace
         )
         else primary,
+        mode=mode,
+        batch_request=batch_request,
         status=status,
+        partial=status == "incomplete"
+        and any(r.retained_clues or (r.result and r.result.clues) for r in runs),
         posts=runs,
         duration_ms=_elapsed(start),
         evidence=evidence,

@@ -94,6 +94,10 @@ def test_fictional_sources_and_request_estimates():
             expected,
             maximum,
         )
+        _, grouped = cli.plan({cid: cases[cid] for cid in group}, [], "batch")
+        assert grouped["extraction_requests"] == len(group)
+        assert grouped["expected_requests"] == 2 * len(group)
+        assert grouped["maximum_requests"] == 3 * len(group)
 
 
 @pytest.mark.skipif(not executable(), reason="Tesseract unavailable")
@@ -180,6 +184,123 @@ def test_same_serialized_posts_independent_baseline_and_resume(
         invoke(monkeypatch, "--resume")
 
 
+def test_batch_budget_and_checkpoint_isolation(local, monkeypatch, transport):
+    monkeypatch.setenv("UNSHWN_ENABLE_LIVE_GEMINI", "1")
+    flags = ("--mode", "batch", "--live", "--max-requests")
+    with pytest.raises(SystemExit):
+        invoke(monkeypatch, *flags, "2")
+    transport.assert_not_called()
+    rows = [{"post_id": pid, **EMPTY} for pid in ("p2", "p1")]
+    transport.side_effect = [
+        reply({"posts": rows[:1]}),
+        reply({"posts": rows}),
+        reply({"clues": [], "inferences": []}),
+    ]
+    assert invoke(monkeypatch, *flags, "3") == 0
+    initial, retry, baseline = [call.args[2] for call in transport.call_args_list]
+    assert initial["contents"] == retry["contents"] == baseline["contents"]
+    assert initial["systemInstruction"] != baseline["systemInstruction"]
+    assert "eval-cs" not in json.dumps(initial)
+    assert set(initial["generationConfig"]["responseJsonSchema"]["properties"]) == {
+        "posts"
+    }
+    assert (
+        "inferences" in baseline["generationConfig"]["responseJsonSchema"]["properties"]
+    )
+    report = json.loads(local.read_text(encoding="utf-8"))
+    assert report["provenance"]["mode"] == "batch"
+    diag = report["attempts"][0]["diagnostics"]
+    assert not diag["partial"] and not diag["retained_clues"]
+    assert diag["validation_errors"][0]["reason"] == "missing_or_unexpected_post"
+    assert diag["validation_errors"][0]["request"] == 1
+    assert [r["requests"] for r in report["attempts"]] == [2, 1]
+    assert all(
+        t["post_id"] is None for r in report["attempts"] for t in r["request_trace"]
+    )
+    assert invoke(monkeypatch, *flags, "3", "--resume") == 0
+    with pytest.raises(SystemExit):
+        invoke(monkeypatch, "--resume", "--live", "--max-requests", "5")
+    assert transport.call_count == 3
+
+
+@pytest.mark.parametrize("mode", ["batch", "per-post"])
+def test_both_methods_retain_only_safe_unscored_diagnostics(
+    local, monkeypatch, transport, mode
+):
+    monkeypatch.setenv("UNSHWN_ENABLE_LIVE_GEMINI", "1")
+    valid = {
+        "type": "routine_time",
+        "subject": "self",
+        "source": "caption",
+        "evidence_text": "09:00",
+        "time_context": "unknown",
+        "place_context": "unknown",
+    }
+    bad = dict(valid, type="contact", evidence_text="private-model-value@mist.invalid")
+    mixed = dict(EMPTY, clues=[bad, valid])
+    batch = {"posts": [dict(EMPTY, post_id="p1"), dict(mixed, post_id="p2")]}
+    baseline = {
+        "clues": [dict(c, post_id="p2") for c in [bad, valid]],
+        "inferences": [CLAIM | {"occurrence_indices": [0, 1]}],
+    }
+    payloads = [batch, batch] if mode == "batch" else [EMPTY, mixed, mixed]
+    transport.side_effect = [reply(x) for x in [*payloads, baseline]]
+    assert invoke(monkeypatch, "--live", "--mode", mode, "--max-requests", "5") == 1
+    text = local.read_text(encoding="utf-8")
+    assert "private-model-value" not in text and "09:00" not in text
+    report = json.loads(text)
+    assert [a["status"] for a in report["attempts"]] == ["incomplete", "invalid_output"]
+    for attempt in report["attempts"]:
+        assert not attempt["counts"] and not attempt["provider_errors"]
+        diag = attempt["diagnostics"]
+        assert diag["partial"] and diag["predicted"] is None
+        (retained,) = diag["retained_clues"]
+        assert retained["type"] == "routine_time" and retained["post_id"] == "p2"
+        errors = diag["validation_errors"]
+        assert all(
+            e["category"] == "evidence_mismatch" and e["reason"] == "quote_not_found"
+            for e in errors
+        )
+        assert all(e["field"].endswith(".clues[0].evidence_text") for e in errors)
+        pipeline = attempt["method"] == "pipeline"
+        assert [e["request"] for e in errors] == (
+            ([1, 2] if mode == "batch" else [2, 3]) if pipeline else [1]
+        )
+        summary = report[attempt["method"]]
+        assert summary["validation_error_categories"] == {
+            "evidence_mismatch": len(errors)
+        }
+        assert summary["complete"] == 0 and summary["inference_accuracy"] is None
+
+
+def test_benchmark_sanitizes_schema_errors_and_unknown_post_assignments(
+    local, monkeypatch, transport
+):
+    monkeypatch.setenv("UNSHWN_ENABLE_LIVE_GEMINI", "1")
+    bad = {
+        "posts": [
+            dict(EMPTY, post_id="p1"),
+            dict(EMPTY, post_id="p2", private_error_key="secret"),
+        ]
+    }
+    transport.side_effect = [
+        reply(bad),
+        reply(bad),
+        reply({"clues": [], "inferences": [], "private_error_key": "secret"}),
+    ]
+    assert invoke(monkeypatch, "--mode", "batch", "--live", "--max-requests", "3") == 1
+    text = local.read_text(encoding="utf-8")
+    assert "private_error_key" not in text and "secret" not in text
+    for attempt in json.loads(text)["attempts"]:
+        diag = attempt["diagnostics"]
+        assert not diag["partial"] and diag["predicted"] is None
+        issue = diag["validation_errors"][0]
+        assert (
+            issue["category"] == "schema_error" and issue["reason"] == "extra_forbidden"
+        )
+        assert issue["field"].endswith("<unknown>")
+
+
 def test_quota_stops_and_resume_keeps_failed_attempt(local, monkeypatch, transport):
     monkeypatch.setenv("UNSHWN_ENABLE_LIVE_GEMINI", "1")
     transport.side_effect = [
@@ -220,8 +341,9 @@ def groq_transport(monkeypatch):
     return post
 
 
+@pytest.mark.parametrize("mode", ["per-post", "batch"])
 def test_groq_pin_covers_both_methods_and_resume(
-    local, monkeypatch, transport, groq_transport
+    local, monkeypatch, transport, groq_transport, mode
 ):
     def answer(data):
         return httpx2.Response(
@@ -235,24 +357,28 @@ def test_groq_pin_covers_both_methods_and_resume(
             },
         )
 
+    batch = mode == "batch"
+    rows = [{"post_id": pid, **EMPTY} for pid in ("p1", "p2")]
+    responses = [{"posts": rows}] if batch else [EMPTY, EMPTY]
     groq_transport.side_effect = [
-        answer(EMPTY),
-        answer(EMPTY),
+        *(answer(payload) for payload in responses),
         answer({"clues": [], "inferences": []}),
     ]
-    flags = ("--provider", "groq", "--live", "--max-requests", "5")
+    flags = ("--provider", "groq", "--mode", mode, "--live", "--max-requests", "5")
     assert invoke(monkeypatch, *flags) == 0
     bodies = [
         json.loads(call.kwargs["content"]) for call in groq_transport.call_args_list
     ]
     parts = [b["messages"][1]["content"] for b in bodies]
-    assert parts[2] == parts[0] + parts[1]
+    assert parts[-1] == [item for group in parts[:-1] for item in group]
     assert all(b["model"] == GROQ_MODEL and "eval-cs" not in str(b) for b in bodies)
-    assert [b["response_format"]["json_schema"]["name"] for b in bodies] == [
-        "Proposal",
-        "Proposal",
-        "Answer",
-    ]
+    schemas = [b["response_format"]["json_schema"] for b in bodies]
+    assert [s["name"] for s in schemas] == (
+        ["BatchProposal", "Answer"] if batch else ["Proposal", "Proposal", "Answer"]
+    )
+    if batch:
+        assert schemas[0]["strict"]
+        assert "evidence_text" in schemas[0]["schema"]["$defs"]["BatchFact"]["required"]
     report = json.loads(local.read_text(encoding="utf-8"))
     assert report["provenance"]["provider"] == "groq"
     prompts = [
@@ -260,14 +386,16 @@ def test_groq_pin_covers_both_methods_and_resume(
             b["messages"][0]["content"],
             {k: v for k, v in b.items() if k not in {"messages", "model"}},
         )
-        for b in (bodies[0], bodies[2])
+        for b in (bodies[0], bodies[-1])
     ]
     assert report["provenance"]["protocol_sha256"] == cli.fingerprint(
         [*prompts, cli.REQUEST_BUDGET_MS, cli.BATCH_BUDGET_MS, cli.OUTPUT_TOKENS]
     )
     assert GROQ_MODEL in local.with_suffix(".md").read_text(encoding="utf-8")
     traces = [t for row in report["attempts"] for t in row["request_trace"]]
-    assert [t["post_id"] for t in traces] == ["p1", "p2", None]
+    assert [t["post_id"] for t in traces] == (
+        [None, None] if batch else ["p1", "p2", None]
+    )
     assert all((t["provider"], t["model"]) == ("groq", GROQ_MODEL) for t in traces)
     assert invoke(monkeypatch, *flags, "--resume") == 0
     with pytest.raises(SystemExit):
@@ -276,7 +404,7 @@ def test_groq_pin_covers_both_methods_and_resume(
     local.write_text(json.dumps(report), encoding="utf-8")
     with pytest.raises(SystemExit):
         invoke(monkeypatch, *flags, "--resume")
-    assert groq_transport.await_count == 3
+    assert groq_transport.await_count == len(responses) + 1
     transport.assert_not_called()
 
 
@@ -298,8 +426,9 @@ def test_evaluation_never_falls_back_on_503(
     groq_transport.assert_not_called()
 
 
+@pytest.mark.parametrize("mode", ["per-post", "batch"])
 def test_groq_rejects_oversized_baseline_before_any_request(
-    local, monkeypatch, transport, groq_transport, capsys
+    local, monkeypatch, transport, groq_transport, capsys, mode
 ):
     import dotenv
 
@@ -308,6 +437,8 @@ def test_groq_rejects_oversized_baseline_before_any_request(
             monkeypatch,
             "--provider",
             "groq",
+            "--mode",
+            mode,
             "--cases",
             "eval-cs-1",
             "eval-ir-2",

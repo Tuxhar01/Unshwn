@@ -11,21 +11,37 @@ from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter_ns
 
+from pydantic import ValidationError
+
 from app.benchmark import AS_OF, ROOT, fingerprint, percentage
 from app.extraction.__main__ import API_ENV
 from app.extraction.groq import GROQ_MODEL, MAX_IMAGES, groq_options
 from app.extraction.ocr import OcrError
-from app.extraction.proposals import Proposal
+from app.extraction.proposals import (
+    BatchProposal,
+    Proposal,
+    Rejection,
+    schema_rejection,
+)
 from app.extraction.providers import (
+    BATCH_INSTRUCTION,
     GEMINI_MODEL,
     INSTRUCTION,
     OUTPUT_TOKENS,
     REQUEST_BUDGET_MS,
     ProviderError,
+    check_group,
 )
-from app.extraction.service import BATCH_BUDGET_MS
+from app.extraction.service import BATCH_BUDGET_MS, MODES, Mode
 
-from .arms import BASELINE, DATE_CONTEXT, Answer, EvaluationProvider, pipeline
+from .arms import (
+    BASELINE,
+    DATE_CONTEXT,
+    Answer,
+    EvaluationProvider,
+    ValidationIssue,
+    pipeline,
+)
 from .inputs import APPROVED, Case, load_cases, source_hash
 from .scoring import METHODS, Attempt, Truth, compare, diagnose, load_truth, summarize
 
@@ -34,7 +50,9 @@ MODEL = GEMINI_MODEL
 MODELS = {"gemini": MODEL, "groq": GROQ_MODEL}
 
 
-def plan(cases: dict[str, Case], history: list[Attempt]) -> tuple[list, dict]:
+def plan(
+    cases: dict[str, Case], history: list[Attempt], mode: Mode = "per-post"
+) -> tuple[list, dict]:
     done = {(r.case_id, r.method) for r in history if r.status == "complete"}
     pending = [
         (cid, method)
@@ -46,24 +64,33 @@ def plan(cases: dict[str, Case], history: list[Attempt]) -> tuple[list, dict]:
         len(cases[cid].batch.posts) for cid, method in pending if method == "pipeline"
     )
     prompts = sum(method == "single_prompt" for _, method in pending)
+    extraction = (
+        sum(method == "pipeline" for _, method in pending) if mode == "batch" else posts
+    )
     return pending, {
+        "mode": mode,
         "cases": list(cases),
         "extraction_posts": posts,
+        "extraction_requests": extraction,
         "baseline_prompts": prompts,
-        "expected_requests": posts + prompts,
-        "maximum_requests": 2 * posts + prompts,
+        "expected_requests": extraction + prompts,
+        "maximum_requests": 2 * extraction + prompts,
     }
 
 
 def provenance(
-    cases: dict[str, Case], labels_hash: str, provider: str = "gemini"
+    cases: dict[str, Case],
+    labels_hash: str,
+    provider: str = "gemini",
+    mode: Mode = "per-post",
 ) -> dict:
     # Local preflight runs even in plan mode. Bind the exact cleaned inputs and
     # OCR to both requests and to future resumptions, without storing OCR text.
-    sources = {
-        cid: [source_hash(*item) for item in case.prepare()]
-        for cid, case in cases.items()
-    }
+    sources = {}
+    for cid, case in cases.items():
+        items = case.prepare()
+        check_group(provider, items)  # The baseline always submits the whole case.
+        sources[cid] = [source_hash(*item) for item in items]
     app = Path(__file__).resolve().parents[1]
     code = [app / "benchmark.py"]
     for component in (
@@ -75,7 +102,9 @@ def provenance(
     ):
         code.extend(sorted((app / component).glob("*.py")))
     prompts = [
-        (DATE_CONTEXT + INSTRUCTION, Proposal.model_json_schema()),
+        (DATE_CONTEXT + BATCH_INSTRUCTION, BatchProposal.model_json_schema())
+        if mode == "batch"
+        else (DATE_CONTEXT + INSTRUCTION, Proposal.model_json_schema()),
         (DATE_CONTEXT + BASELINE, Answer.model_json_schema()),
     ]
     if provider == "groq":
@@ -84,6 +113,7 @@ def provenance(
         "dataset": "eval-v1-multimodal",
         "analysis_date": AS_OF,
         "provider": provider,
+        "mode": mode,
         "model": MODELS[provider],
         "sdk_version": version("google-genai" if provider == "gemini" else "httpx2"),
         "implementation_sha256": fingerprint(
@@ -123,8 +153,23 @@ def measure(
             else provider.single_prompt(case.prepare())
         )
         status = "complete" if data is not None else "incomplete"
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError) as exc:
         status = "invalid_output"
+        if isinstance(exc, ValidationError):
+            error = schema_rejection(exc)
+        elif isinstance(exc, Rejection):
+            error = exc
+        else:
+            error = Rejection("schema_error", "$", "validation_failed")
+        provider.validation_errors.append(
+            ValidationIssue(
+                request=provider.requests,
+                post_id=None,
+                category=error.category,
+                field=error.field,
+                reason=error.reason,
+            )
+        )
     except (OcrError, ProviderError, OSError, RuntimeError):
         status = "incomplete"
     except KeyboardInterrupt:
@@ -142,7 +187,13 @@ def measure(
         request_trace=provider.request_trace,
         provider_failures=len(provider.errors),
         provider_errors=provider.errors,
-        diagnostics=diagnose(cid, truth, data),
+        diagnostics=diagnose(
+            cid,
+            truth,
+            data,
+            retained=provider.retained,
+            errors=provider.validation_errors,
+        ),
         counts=compare(data, truth) if data is not None else {},
     )
 
@@ -159,7 +210,7 @@ def save(directory: Path, config: dict, history: list[Attempt]) -> None:
     lines = [
         f"# {config['provider'].title()} evaluation",
         "",
-        f"Fictional multimodal cases, {config['model']}, analysis date {AS_OF}.",
+        f"Fictional multimodal cases, {config['model']}, {config['mode']} extraction, analysis date {AS_OF}.",
         "Scores include completed cases only. Timings and failures include earlier attempts.",
         "Accuracy requires an exact set of findings for a case. Evidence coverage measures traceability.",
         "",
@@ -213,20 +264,23 @@ def execute(args) -> int:
             raise ValueError("invalid_checkpoint")
     elif directory.exists() and args.live:
         raise ValueError("existing_run")
-    pending, estimate = plan(cases, history)
+    pending, estimate = plan(cases, history, args.mode)
     print(
         json.dumps(
             {"provider": args.provider, "model": MODELS[args.provider], **estimate}
         ),
         flush=True,
     )
-    config = provenance(cases, digest, args.provider)
+    config = provenance(cases, digest, args.provider, args.mode)
     if args.resume and (
         saved["provenance"] != config
         or any(
             r.requests != len(r.request_trace)
             or any(
-                t.provider != args.provider or t.model != config["model"]
+                t.provider != args.provider
+                or t.model != config["model"]
+                or (t.post_id is None)
+                != (r.method == "single_prompt" or args.mode == "batch")
                 for t in r.request_trace
             )
             for r in history
@@ -247,7 +301,9 @@ def execute(args) -> int:
         os.environ, dotenv_values(API_ENV, encoding="utf-8-sig", interpolate=False)
     )
     for cid, method in pending:
-        provider = EvaluationProvider(settings, config["sources"][cid], args.provider)
+        provider = EvaluationProvider(
+            settings, config["sources"][cid], args.provider, mode=args.mode
+        )
         if provider.name != args.provider or provider.model != config["model"]:
             raise ValueError("model_mismatch")
         if not history and not args.resume:
@@ -259,13 +315,14 @@ def execute(args) -> int:
         print(cid, method, attempt.status, attempt.requests, "requests", flush=True)
         if provider.stop:
             break
-    return int(bool(plan(cases, history)[0]))
+    return int(bool(plan(cases, history, args.mode)[0]))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--provider", choices=MODELS, default="gemini")
+    parser.add_argument("--mode", choices=MODES, default="per-post")
     parser.add_argument("--cases", nargs="+")
     parser.add_argument(
         "--confirm-fictional",

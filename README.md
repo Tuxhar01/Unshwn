@@ -47,6 +47,22 @@ To score a future baseline offline, add `--baseline PATH` to the benchmark comma
 
 Saved predictions receive their own scores. They provide no source paths for evidence coverage. An end-to-end comparison still requires independent extraction and full pipeline runs on the same posts. These fixtures contain placeholder image references.
 
+## Experimental batch extraction
+
+Use `--mode batch` with extraction, evaluation or fresh verification. The default `--mode per-post` remains available. From the repository root, these PowerShell commands use local OCR and either a mock provider or an offline request estimate.
+
+```powershell
+$py = '.\apps\api\.venv\Scripts\python.exe'
+& $py -m app.extraction --confirm-fictional --mode batch --diagnose p1 p2 p3 p4 p5
+& $py -m app.verification --confirm-fictional --mode batch
+& $py -m app.evaluation --provider gemini --mode batch --confirm-fictional --run-id batch-preflight
+& $py -m app.evaluation --provider groq --mode batch --confirm-fictional --run-id groq-batch-check --cases eval-hr-1 eval-ha-2 eval-neg-past-travel
+```
+
+Each batch sends all selected posts in order with cleaned images and fresh OCR. The extractor returns one entry per post ID, including empty results. Quotes, OCR boxes and contextual references must resolve within that post. Contextual facts require an exact caption quote and local clue indices. A failed post invalidates the whole attempt. One validation or timeout retry can resend the complete group within the 44-second pass budget. The pipeline keeps inference and edits local. No fallback, automatic splitting or truncation is available in batch mode.
+
+For 15 Gemini cases, plan for 15 extraction requests and 15 independent baseline requests, up to 45 total with retries. Groq supports at most three images in one request. Oversized selections fail preflight. The local inline payload check reserves space for the request envelope. Both providers retain the 4,096-token output cap. Use a fresh run ID when changing mode. Batch requests have a null post ID in the request trace. A two-pass batch verification uses two extraction requests, up to four with retries.
+
 ## Paired vision evaluation
 
 The private CLI reuses all 15 fictional cases in a separate multimodal variant. The [input manifest](fixtures/eval-media/posts.json) contains 36 posts. Thirteen first-post clues moved from captions to synthetic text cards. Four text-free landscapes fill the other image slots. The [source overrides](fixtures/eval-media-labels.json) apply only during scoring. The original offline benchmark stays separate.
@@ -59,7 +75,7 @@ $pilot = @('--confirm-fictional', '--run-id', 'pilot', '--cases', 'eval-ir-1', '
 & $py -m app.evaluation @pilot
 ```
 
-The pilot uses six per-post requests and three single-prompt requests. Allow up to 15 requests with retries. With Gemini, omitting `--cases` selects the full dataset with 51 expected requests and an upper bound of 87. The pipeline permits one validation or timeout retry per post within its batch deadline. The baseline has one request per case and no retries. SDK retries and automatic continuation are disabled for both.
+The default per-post pilot uses six extraction requests and three single-prompt requests. Allow up to 15 requests with retries. With Gemini, omitting `--cases` selects the full dataset with 51 expected requests and an upper bound of 87. The pipeline permits one validation or timeout retry per post within its batch deadline. The baseline has one request per case and no retries. SDK retries and automatic continuation are disabled for both.
 
 Both methods are pinned to one provider and model for the entire run, including retries and resumes. Gemini is the default. Use a separate run ID for Groq. Both providers must use the same cases for a fair comparison. Groq rejects any selection containing the four-image `eval-ir-2` before sending anything because the baseline must fit one request. The following Groq plan runs offline.
 
@@ -105,7 +121,7 @@ With `--save`, a successful run writes metadata-free PNGs to `artifacts/phase4/<
 
 ### Controlled live proof
 
-Follow the Gemini eligibility and private key setup below. Use only the approved synthetic fixture. Expect ten provider requests for two complete five-post passes. Each post can use one shared validation or timeout retry, for at most twenty requests total. Each pass has its own 44-second budget. Local region checks do not call Gemini. The command never substitutes mock results on failure.
+Follow the Gemini eligibility and private key setup below. Use only the approved synthetic fixture. In per-post mode, expect ten provider requests for two complete five-post passes. Each post can use one shared validation or timeout retry, for at most twenty requests total. Each pass has its own 44-second budget. Local region checks do not call Gemini. The command never substitutes mock results on failure.
 
 ```powershell
 $env:UNSHWN_ENABLE_LIVE_GEMINI = '1'

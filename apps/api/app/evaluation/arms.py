@@ -8,7 +8,13 @@ from app.benchmark import AS_OF, CATEGORIES, Prediction, observations
 from app.contracts import ExtractedClue
 from app.contracts.evidence import Contract, Identifier
 from app.extraction.groq import GroqProvider
-from app.extraction.proposals import Observation, Proposal, parse_proposal
+from app.extraction.proposals import (
+    Observation,
+    PostEvidence,
+    Proposal,
+    Rejection,
+    materialize,
+)
 from app.extraction.providers import (
     REQUEST_BUDGET_MS,
     GeminiProvider,
@@ -16,10 +22,14 @@ from app.extraction.providers import (
     RequestTrace,
     StructuredProvider,
 )
-from app.extraction.service import extract_batch
+from app.extraction.service import ExtractionReport, Mode, extract_batch
 from app.inference.rules import key
 from app.inference.service import Scenario
-from app.validation.extraction import CaptionOrigin, validate_extraction
+from app.validation.extraction import (
+    CaptionOrigin,
+    independent_clues,
+    validate_extraction,
+)
 from app.validation.normalization import introductions
 
 from .inputs import Case, Prepared, source_hash
@@ -90,16 +100,34 @@ class ProviderIssue(Contract):
     exception_class: Identifier | None
 
 
+class ValidationIssue(Contract):
+    request: int
+    post_id: Identifier | None
+    category: Identifier
+    field: str
+    reason: Identifier
+
+
 class EvaluationProvider(StructuredProvider):
     """Bind both methods to the same preflighted bytes, quotes and OCR."""
 
-    def __init__(self, settings, approved: list[str], provider: str = "gemini"):
+    def __init__(
+        self,
+        settings,
+        approved: list[str],
+        provider: str = "gemini",
+        *,
+        mode: Mode = "per-post",
+    ):
         backend = {"gemini": GeminiProvider, "groq": GroqProvider}[provider]
         self._backend = backend(settings)
         self.name, self.model = self._backend.name, self._backend.model
         self.approved = approved
+        self.mode = mode
         self.request_trace: list[RequestTrace] = []
         self.errors: list[ProviderIssue] = []
+        self.validation_errors: list[ValidationIssue] = []
+        self.retained = Observed([], [], Counter())
         self.stop = False
 
     @property
@@ -108,8 +136,14 @@ class EvaluationProvider(StructuredProvider):
 
     def generate(self, inputs, *, instruction, schema, timeout_ms):
         actual = [source_hash(*item) for item in inputs]
-        single = len(actual) == 1 and actual[0] in self.approved
-        if self.stop or not (single or actual == self.approved):
+        # A one-post batch or baseline still represents the whole case.
+        single = schema["title"] == Proposal.__name__
+        allowed = (
+            self.mode == "per-post" and len(actual) == 1 and actual[0] in self.approved
+            if single
+            else actual == self.approved
+        )
+        if self.stop or not allowed:
             self.stop = True
             raise ProviderError("unapproved_fixture")
         post_id = inputs[0][0].id if single else None
@@ -148,7 +182,50 @@ class EvaluationProvider(StructuredProvider):
             schema=Answer.model_json_schema(),
             timeout_ms=REQUEST_BUDGET_MS,
         )
-        return validate_baseline(Answer.model_validate_json(raw), items)
+        answer = Answer.model_validate_json(raw)
+        try:
+            return validate_baseline(answer, items)
+        except Rejection:
+            if {c.post_id for c in answer.clues} <= {post.id for post, _, _ in items}:
+                for post, _, ocr in items:
+                    _, proposal = _local_proposal(answer, post.id)
+                    self.retained.clues.extend(
+                        independent_clues(PostEvidence(proposal), post, ocr)
+                    )
+            raise
+
+    def record_extraction(self, report: ExtractionReport) -> None:
+        """Store diagnostics only. A partial run has no scoreable predictions."""
+        offset = 0
+        logs = [report.batch_request] if report.batch_request else report.posts
+        for log in logs:
+            for issue in log.issues:
+                if issue.kind == "validation":
+                    self.validation_errors.append(
+                        ValidationIssue(
+                            request=offset + issue.attempt,
+                            post_id=log.request_trace[issue.attempt - 1].post_id,
+                            category=issue.category,
+                            field=issue.field,
+                            reason=issue.reason,
+                        )
+                    )
+            offset += len(log.request_trace)
+        if report.partial:
+            for run in report.posts:
+                self.retained.clues.extend(
+                    run.result.clues if run.result else run.retained_clues
+                )
+                self.retained.caption_origins.update(run.caption_origins)
+
+
+def _local_proposal(answer: Answer, post_id: str) -> tuple[list[int], Proposal]:
+    local = {
+        i: Observation.model_validate(c.model_dump(exclude={"post_id"}))
+        for i, c in enumerate(answer.clues)
+        if c.post_id == post_id
+    }
+    return list(local), Proposal(clues=list(local.values()), contextual_evidence=[])
 
 
 def validate_baseline(answer: Answer, items: list[Prepared]) -> Observed:
@@ -157,20 +234,24 @@ def validate_baseline(answer: Answer, items: list[Prepared]) -> Observed:
     # so the baseline's own citation indices still refer to the right evidence.
     indexed = {}
     for post, _, ocr in items:
-        local = {
-            i: Observation.model_validate(c.model_dump(exclude={"post_id"}))
-            for i, c in enumerate(answer.clues)
-            if c.post_id == post.id
-        }
-        raw = Proposal(
-            clues=list(local.values()), contextual_evidence=[]
-        ).model_dump_json()
-        result, tentative = validate_extraction(parse_proposal(raw, post), post, ocr)
+        local, proposal = _local_proposal(answer, post.id)
+        try:
+            result, tentative = validate_extraction(
+                materialize(proposal, post), post, ocr
+            )
+        except Rejection as exc:
+            # Point at the original baseline array, never the temporary per-post ordering.
+            for index, original in enumerate(local):
+                prefix = f"$.clues[{index}]"
+                if exc.field.startswith(prefix):
+                    exc.field = f"$.clues[{original}]" + exc.field[len(prefix) :]
+                    break
+            raise
         if tentative:
-            raise ValueError("unconfirmed_visual")
+            raise Rejection("unsupported_claim", "$.clues", "unconfirmed_visual")
         indexed.update(zip(local, result.clues, strict=True))
     if len(indexed) != len(answer.clues):
-        raise ValueError("unknown_post")
+        raise Rejection("evidence_mismatch", "$.clues", "unknown_post")
     clues = [indexed[i] for i in range(len(indexed))]
     predictions = []
     covered = Counter()
@@ -180,14 +261,14 @@ def validate_baseline(answer: Answer, items: list[Prepared]) -> Observed:
         name for post, _, _ in items for name, _, _ in introductions(post.caption)
     }
     via_introduction = set()
-    for claim in answer.inferences:
+    for index, claim in enumerate(answer.inferences):
         refs = claim.occurrence_indices
         if (
             claim.category not in CATEGORIES
             or len(set(refs)) != len(refs)
             or any(i < 0 or i >= len(clues) for i in refs)
         ):
-            raise ValueError("invalid_claim")
+            raise Rejection("invalid_claim", f"$.inferences[{index}]", "invalid_claim")
         subject = key(claim.subject)
         if subject not in {"self", "unknown"} and aliases == {subject}:
             subject = "self"
@@ -201,7 +282,11 @@ def validate_baseline(answer: Answer, items: list[Prepared]) -> Observed:
 
 
 def pipeline(case: Case, provider: EvaluationProvider) -> Observed | None:
-    report = extract_batch(case.batch, case.images, provider)
+    report = extract_batch(
+        case.batch, case.images, provider, mode=getattr(provider, "mode", "per-post")
+    )
+    if isinstance(provider, EvaluationProvider):
+        provider.record_extraction(report)
     if report.status != "complete":
         return None
     result = Scenario.from_extraction(

@@ -15,7 +15,7 @@ from app.extraction.providers import RequestTrace
 from app.inference.rules import key
 from app.validation.extraction import CaptionOrigin
 
-from .arms import Observed, ProviderIssue
+from .arms import Observed, ProviderIssue, ValidationIssue
 from .inputs import Case
 
 METHODS = ("pipeline", "single_prompt")
@@ -47,6 +47,9 @@ class Records(Contract):
 class Diagnostics(Contract):
     expected: Records
     predicted: Records | None
+    validation_errors: list[ValidationIssue] = Field(default_factory=list)
+    partial: bool = False
+    retained_clues: list[ClueRecord] = Field(default_factory=list)
 
 
 def subject_id(cid: str, subject: str) -> str:
@@ -165,7 +168,32 @@ class Attempt(Contract):
     request_trace: list[RequestTrace] = Field(default_factory=list)
 
 
-def diagnose(cid: str, truth: Truth, data: Observed | None) -> Diagnostics:
+def _clue_records(cid: str, data: Observed) -> list[ClueRecord]:
+    return [
+        clue_record(
+            cid,
+            o.post_id,
+            o.source,
+            clue.type,
+            clue.normalized_value,
+            clue.subject,
+            o.span,
+            o.box,
+            data.caption_origins.get(o.id, "provider") if o.span else None,
+        )
+        for clue in data.clues
+        for o in clue.occurrences
+    ]
+
+
+def diagnose(
+    cid: str,
+    truth: Truth,
+    data: Observed | None,
+    *,
+    retained: Observed | None = None,
+    errors: list[ValidationIssue] | None = None,
+) -> Diagnostics:
     expected = Records(
         clues=truth.records,
         inferences=[
@@ -176,21 +204,7 @@ def diagnose(cid: str, truth: Truth, data: Observed | None) -> Diagnostics:
     predicted = None
     if data is not None:
         predicted = Records(
-            clues=[
-                clue_record(
-                    cid,
-                    o.post_id,
-                    o.source,
-                    c.type,
-                    c.normalized_value,
-                    c.subject,
-                    o.span,
-                    o.box,
-                    data.caption_origins.get(o.id, "provider") if o.span else None,
-                )
-                for c in data.clues
-                for o in c.occurrences
-            ],
+            clues=_clue_records(cid, data),
             inferences=[
                 FindingRecord(
                     category=i.category,
@@ -200,7 +214,14 @@ def diagnose(cid: str, truth: Truth, data: Observed | None) -> Diagnostics:
                 for index, i in enumerate(data.predictions)
             ],
         )
-    return Diagnostics(expected=expected, predicted=predicted)
+    clues = _clue_records(cid, retained) if data is None and retained else []
+    return Diagnostics(
+        expected=expected,
+        predicted=predicted,
+        partial=bool(clues),
+        retained_clues=clues,
+        validation_errors=errors or [],
+    )
 
 
 def compare(observed: Observed, truth: Truth) -> dict[str, dict[str, int]]:
@@ -261,6 +282,14 @@ def summarize(history: list[Attempt], ids: list[str], method: str) -> dict:
         "provider_failures": failures,
         "provider_error_categories": dict(
             Counter(issue.category for row in attempts for issue in row.provider_errors)
+        ),
+        "validation_error_categories": dict(
+            Counter(
+                issue.category
+                for row in attempts
+                if row.diagnostics
+                for issue in row.diagnostics.validation_errors
+            )
         ),
         "provider_failure_rate": failures / requests if requests else None,
         "latency_ms": {

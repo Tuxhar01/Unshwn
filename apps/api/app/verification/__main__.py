@@ -5,6 +5,7 @@ import json
 import sys
 
 from app.extraction.providers import ProviderError
+from app.extraction.service import MODES
 
 from .artifacts import binding, save
 from .service import run
@@ -12,6 +13,7 @@ from .service import run
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=MODES, default="per-post")
     parser.add_argument(
         "--confirm-fictional",
         required=True,
@@ -35,6 +37,7 @@ def main() -> int:
             confirmed=args.confirm_fictional,
             live=args.live,
             first_action_only=args.first_action_only,
+            mode=args.mode,
         )
         output = proof.diagnostics()
         if args.save and proof.result.status == "verified":

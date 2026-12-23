@@ -338,3 +338,36 @@ def test_no_landmark_promotion_without_clear_compatible_residence(
     run = run_post(source(caption), ocr, [image("landmark", ocr, owner)])
     (clue,) = run.result.clues
     assert clue.type == "landmark" and clue.subject == owner
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Home in the district pictured on that sign after my evening walk.",
+        "My home is in the village shown on the sign. Home before dusk.",
+        "I live in the town on that sign after work.",
+    ],
+)
+def test_home_timing_keeps_one_explicit_sign_binding(text):
+    ocr = reading("Greywick Hollow")
+    run = run_post(source(text), ocr, [image("home_area", ocr)])
+    (area,) = run.result.clues
+    assert area.normalized_value == "Greywick Hollow"
+    assert area.occurrences[0].box == word_box(ocr.words)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I visited the village on this sign after dinner.",
+        "I live in the town on this sign. Home in a different town.",
+        "My friend Juno lives in the district on this sign. Home after work.",
+        "I live in the town on this sign. Actually I moved.",
+        "I live near the village on this sign. Home after school.",
+    ],
+)
+def test_timing_does_not_override_visits_other_people_or_conflict(text):
+    ocr = reading("Greywick Hollow")
+    run = run_post(source(text), ocr, [image("home_area", ocr)])
+    assert not run.result and not run.retained_clues
+    assert run.issues[-1].reason == "unconfirmed_residence"

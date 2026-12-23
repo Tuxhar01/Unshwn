@@ -18,15 +18,21 @@ _AFFILIATION = re.compile(
     rf" the (?P<school>{_SCHOOL})",
     re.IGNORECASE,
 )
+_SIGN = r" (?:shown |named |pictured )?on (?:this|the|that) sign"
+_END = r"(?=[.!](?:\s|$)|$)"
+_AREA = r"the (?:town|city|village|neighbou?rhood|district|area)" + _SIGN
+# Time modifiers don't introduce another place. Keep the reference itself
+# narrow so later place mentions cannot be bound to the sign.
+_WHEN = r"(?:before|after) (?:sunrise|sunset|dawn|dusk|work|school|class|lunch|dinner|(?:the |my |our )?(?:(?:morning|evening) )?(?:run|walk|commute))"
 _RESIDENCE = re.compile(
-    r"(?:I live|my home is|my friend (?P<friend>[^\W\d_]+) lives)"
-    r" in the (?:town|city|village|neighbou?rhood|district|area)",
+    rf"(?:(?:I live|we live|my home is|home(?: sweet home)?|my friend (?P<friend>[^\W\d_]+) lives)"
+    rf" in {_AREA}|{_AREA} is (?:my|our) home(?: base)?|"
+    rf"(?:I )?grew up in {_AREA}(?:,| and) (?:I )?still live here)"
+    rf"(?=(?: {_WHEN})?{_END})",
     re.IGNORECASE,
 )
-_SIGN = re.compile(
-    r" (?:shown |named |pictured )?on (?:this|the|that) sign(?=[.!](?:\s|$)|$)",
-    re.IGNORECASE,
-)
+_HOME_TIME = re.compile(rf"(?<=[.!])\s*home {_WHEN}{_END}", re.IGNORECASE)
+_SCHOOL_SIGN = re.compile(_SIGN + _END, re.IGNORECASE)
 _CONFLICT = re.compile(
     r"\b(?:not|never|no|or|if|maybe|wish|joking|kidding|formerly|moved|another|instead|actually)\b"
     r"|n['’]t\b|\?",
@@ -50,32 +56,46 @@ class SignContext(Contract):
         )
 
 
-def bind_sign(
-    post: Post, ocr: OcrResult, result: ExtractionResult
-) -> SignContext | None:
-    """Pipeline only. Never generate a contextual predicate or assume a campus link."""
+def describe_sign(post: Post) -> SignContext | None:
     caption = post.caption
     affiliation = _AFFILIATION.match(caption)
     declaration = affiliation or _RESIDENCE.match(caption)
     if not declaration or _CONFLICT.search(caption):
         return None
-    sign = _SIGN.match(caption, declaration.end())
-    if not sign or re.search(
-        r"\b(?:sign|live|lives|home|study|attend)\b",
-        caption[sign.end() :],
+    sign = (
+        _SCHOOL_SIGN.match(caption, declaration.end()) if affiliation else declaration
+    )
+    if not sign:
+        return None
+    tail = caption[sign.end() :]
+    if not affiliation:
+        tail = _HOME_TIME.sub("", tail)
+    if re.search(
+        r"\b(?:sign|live|lives|home|study|attend|visiting|staying|temporarily)\b",
+        tail,
         re.IGNORECASE,
     ):
         return None
     friend = None if affiliation else declaration["friend"]
     if friend and (not friend[0].isupper() or friend.casefold() in {"unknown", "self"}):
         return None
-    context = SignContext(
+    return SignContext(
         kind="institution" if affiliation else "home_area",
         subject=friend or "self",
         span=TextSpan(
-            start=declaration.start(), end=sign.end() + int(sign.end() < len(caption))
+            start=declaration.start(),
+            end=sign.end() + int(caption[sign.end() : sign.end() + 1] in {".", "!"}),
         ),
     )
+
+
+def bind_sign(
+    post: Post, ocr: OcrResult, result: ExtractionResult, context: SignContext | None
+) -> SignContext | None:
+    """Pipeline only. Never generate a contextual predicate or assume a campus link."""
+    if context is None:
+        return None
+    affiliation = _AFFILIATION.match(post.caption)
     words = ocr.words
     if ocr.status != "ok" or not words or len({w.line for w in words}) != 1:
         return context

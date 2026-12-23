@@ -23,11 +23,11 @@ _MONTHS = [
     "December",
 ]
 _MONTH = "(?:" + "|".join(_MONTHS) + ")"
-_DATE = re.compile(
-    rf"(?<![\w/-])(?:\d{{4}}[-/]\d{{1,2}}[-/]\d{{1,2}}|\d{{1,2}}[-/]\d{{1,2}}[-/]\d{{4}}"
-    rf"|{_MONTH}\s+\d{{1,2}},?\s+\d{{4}}|\d{{1,2}}\s+{_MONTH}\s+\d{{4}})(?![\w/-])",
-    re.IGNORECASE,
+CALENDAR_DAY = (
+    rf"(?:\d{{4}}[-/]\d{{1,2}}[-/]\d{{1,2}}|\d{{1,2}}[-/]\d{{1,2}}[-/]\d{{4}}"
+    rf"|{_MONTH}\s+\d{{1,2}},?\s+\d{{4}}|\d{{1,2}}\s+{_MONTH}\s+\d{{4}})"
 )
+_DATE = re.compile(rf"(?<![\w/-]){CALENDAR_DAY}(?![\w/-])", re.IGNORECASE)
 
 
 def birth_date(text: str, path: str) -> tuple[str, TextSpan]:
@@ -36,7 +36,14 @@ def birth_date(text: str, path: str) -> tuple[str, TextSpan]:
     if len(matches) != 1:
         raise Rejection("unsupported_claim", path, "expected_one_birth_date")
     match = matches[0]
-    value = match.group()
+    return calendar_day(match.group(), path, "birth_date"), TextSpan(
+        start=match.start(), end=match.end()
+    )
+
+
+def calendar_day(
+    value: str, path: str, kind: Literal["birth_date", "travel_date"]
+) -> str:
     try:
         if "/" in value or "-" in value:
             if "/" in value and "-" in value:
@@ -47,7 +54,7 @@ def birth_date(text: str, path: str) -> tuple[str, TextSpan]:
             else:
                 first, second, year = int(a), int(b), int(c)
                 if 1 <= first <= 12 and 1 <= second <= 12 and first != second:
-                    raise Rejection("unsupported_claim", path, "ambiguous_birth_date")
+                    raise Rejection("unsupported_claim", path, f"ambiguous_{kind}")
                 day, month = max(first, second), min(first, second)
         else:
             a, b, c = value.replace(",", "").split()
@@ -57,8 +64,8 @@ def birth_date(text: str, path: str) -> tuple[str, TextSpan]:
     except Rejection:
         raise
     except ValueError:
-        raise Rejection("unsupported_claim", path, "invalid_birth_date") from None
-    return normalized, TextSpan(start=match.start(), end=match.end())
+        raise Rejection("unsupported_claim", path, f"invalid_{kind}") from None
+    return normalized
 
 
 # Match the full token in the original source, including a possible meridiem.
@@ -231,7 +238,10 @@ _EMAIL = (
 _CONTACT_DECLARATION = re.compile(
     _START
     + r"(?i:my (?:friend (?P<friend>[^\W\d_]+)['’]s )?(?:own |personal |work )?"
-    + rf"(?:e-?mail(?: address)?|contact)(?: is)?{_SEPARATOR}|(?:email|contact|reach) me at[ \t]+)"
+    + rf"(?:e-?mail(?: address)?|contact)(?: is)?{_SEPARATOR}|"
+    + r"(?:(?:the )?(?:best|easiest|quickest|preferred) way to (?:contact|reach|e-?mail) me"
+    + r"(?: is)?|(?:you can |please |feel free to |dms (?:are )?open or )?(?:e-?mail|contact|reach) me)"
+    + rf"(?: (?:by|via) e-?mail(?: at)?| at| via)?{_SEPARATOR})"
     + rf"(?P<value>{_EMAIL})"
     + _END
 )
@@ -259,9 +269,31 @@ _BIRTH_DECLARATION = re.compile(
     + r"(?:I was born|my (?:date of birth|birth ?date|birthday|DOB)(?: is)?"
     + r"|my friend (?P<friend>[^\W\d_]+) was born|(?P<short>born))(?: on)?"
     + rf"{_SEPARATOR}(?P<value>{_DATE.pattern})"
-    + _END,
+    + r"(?=[ \t,;!.\n]|$)",
     re.IGNORECASE,
 )
+
+_DOUBTFUL_BIRTH = re.compile(
+    r"\b(?:or|either|between|until|through|maybe|possibly|might|if|not|never|"
+    r"incorrect|wrong|fake|example|placeholder|actually|instead|mistake|unsure|"
+    r"belongs to|i think|i guess|i believe|kidding|joking|allegedly)\b"
+    r"|n['’]t\b|[?/]|\d{4}|^\s*(?:[-–—]|to\b|\d|and\s+\d)",
+    re.IGNORECASE,
+)
+_CORRECTION = re.compile(
+    r"^\s*[.!;]\s*(?:actually\b|correction\b|just kidding\b|(?:that|it)(?:'s|’s| is| was)"
+    r" (?:not|wrong|incorrect|fake)\b|(?:that|it) (?:is|was)n['’]t\b)",
+    re.IGNORECASE,
+)
+
+
+def _birth_suffix_supported(suffix: str) -> bool:
+    # A new sentence cannot extend the date token. Reject alternative values,
+    # corrections and uncertainty in the rest of the declaration.
+    tail = re.split(r"[.!;](?=\s|$)|\n", suffix, maxsplit=1)[0]
+    return not _DOUBTFUL_BIRTH.search(tail) and not _CORRECTION.match(
+        suffix[len(tail) :]
+    )
 
 
 def caption_values(caption: str) -> list[CaptionValue]:
@@ -277,11 +309,18 @@ def caption_values(caption: str) -> list[CaptionValue]:
                 continue
             owner = friend or "self"
             token = match["value"]
+            suffix = caption[match.end("value") :]
             if pattern is _CONTACT_DECLARATION:
-                if len(token) <= 254 and len(token.partition("@")[0]) <= 64:
+                if (
+                    len(token) <= 254
+                    and len(token.partition("@")[0]) <= 64
+                    and not _CORRECTION.match(suffix)
+                ):
                     values.append(
                         CaptionValue("contact", *match.span("value"), owner, token)
                     )
+                continue
+            if not _birth_suffix_supported(suffix):
                 continue
             if match["short"]:
                 # A standalone "Born ..." needs an immediately preceding introduction.
@@ -330,8 +369,11 @@ def distinguish_namesakes(
         ]
         qualified = {}
         for clue in result.clues:
+            # A validated caption residence uses "self" for the author.
+            # A named owner there comes from an explicit friend declaration.
             if clue.subject.casefold() in names and any(
-                o.id in friend_signs for o in clue.occurrences
+                o.id in friend_signs or (clue.type == "home_area" and o.span)
+                for o in clue.occurrences
             ):
                 clue.subject = f"friend {clue.subject}"
                 qualified.update({o.id: clue.subject for o in clue.occurrences})

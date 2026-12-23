@@ -12,10 +12,16 @@ from app.contracts import Post
 from .failures import ProviderError
 from .ocr import OcrResult
 from .proposals import Rejection
-from .providers import OUTPUT_TOKENS, StructuredProvider, check_timeout, post_text
+from .providers import (
+    GROQ_MAX_IMAGES,
+    OUTPUT_TOKENS,
+    StructuredProvider,
+    check_timeout,
+    post_text,
+)
 
 GROQ_MODEL = "qwen/qwen3.8-27b"
-MAX_IMAGES = 3
+MAX_IMAGES = GROQ_MAX_IMAGES
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 
 

@@ -10,10 +10,10 @@ from pathlib import Path
 
 from app.contracts import PrivateDevelopmentInput
 
-from .groq import GroqProvider
+from .groq import MAX_IMAGES, GroqProvider
 from .images import MAX_BYTES
 from .providers import GeminiProvider, MockProvider, ProviderError
-from .service import extract_batch
+from .service import MODES, extract_batch
 
 FIXTURE = Path(__file__).resolve().parents[4] / "fixtures" / "first-proof"
 API_ENV = Path(__file__).resolve().parents[2] / ".env"
@@ -88,6 +88,7 @@ def main() -> int:
         help="Send each sanitized fixture image, caption and OCR words to the selected provider.",
     )
     parser.add_argument("--provider", choices=("gemini", "groq"), default="gemini")
+    parser.add_argument("--mode", choices=MODES, default="per-post")
     parser.add_argument(
         "--groq-fallback",
         action="store_true",
@@ -103,6 +104,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.groq_fallback and (not args.live or args.provider != "gemini"):
         parser.error("--groq-fallback requires --live with Gemini primary")
+    if args.groq_fallback and args.mode == "batch":
+        parser.error("batch extraction requires a pinned provider")
     if args.provider == "groq" and not args.live:
         parser.error("--provider groq requires --live")
     selection = set(args.diagnose) if args.diagnose else None
@@ -114,6 +117,12 @@ def main() -> int:
         ):
             parser.error("expected distinct approved fixture post IDs")
         # Fingerprint the original, complete batch even for a single diagnostic post.
+        if (
+            args.mode == "batch"
+            and args.provider == "groq"
+            and len(selection or batch.posts) > MAX_IMAGES
+        ):
+            parser.error("groq_batch_image_limit")
         provider = (
             live_provider(batch, images, provider=args.provider)
             if args.live
@@ -124,18 +133,28 @@ def main() -> int:
             if args.groq_fallback
             else None
         )
+        report = extract_batch(
+            batch,
+            images,
+            provider,
+            diagnostic_ids=selection,
+            fallback=fallback,
+            mode=args.mode,
+        )
     except ProviderError as exc:
-        parser.error(str(exc))
+        parser.error(
+            exc.reason if exc.reason in {"image_limit", "body_limit"} else str(exc)
+        )
     except (OSError, ValueError):
         parser.error("invalid or unavailable fictional fixture")
-    report = extract_batch(
-        batch, images, provider, diagnostic_ids=selection, fallback=fallback
-    )
     if selection is not None:
         output = report.model_dump(
             include={
                 "provider": True,
+                "mode": True,
+                "batch_request": True,
                 "status": True,
+                "partial": True,
                 "duration_ms": True,
                 "posts": {
                     "__all__": {
@@ -154,6 +173,7 @@ def main() -> int:
         output["evidence"] = None
         for item, run in zip(output["posts"], report.posts, strict=True):
             item["clue_count"] = len(run.result.clues) if run.result else None
+            item["retained_clue_count"] = len(run.retained_clues)
             item["caption_origins"] = list(run.caption_origins.values())
         print(json.dumps(output, indent=2))
     else:

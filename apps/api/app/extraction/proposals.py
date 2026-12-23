@@ -1,6 +1,6 @@
 """The model proposes observations. The application owns identities and offsets."""
 
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from pydantic import Field, ValidationError
 
@@ -13,7 +13,14 @@ from app.contracts import (
     Post,
     TextSpan,
 )
-from app.contracts.evidence import ClueType, Context, ContextPredicate, Contract, Text
+from app.contracts.evidence import (
+    ClueType,
+    Context,
+    ContextPredicate,
+    Contract,
+    Identifier,
+    Text,
+)
 
 
 class Rejection(ValueError):
@@ -24,6 +31,10 @@ class Rejection(ValueError):
         self.category = category
         self.field = field
         self.reason = reason
+
+    def at_post(self, index: int) -> "Rejection":
+        field = f"$.posts[{index}]" + self.field.removeprefix("$")
+        return Rejection(self.category, field, self.reason)
 
 
 class Observation(Contract):
@@ -49,10 +60,46 @@ class Proposal(Contract):
     contextual_evidence: list[Fact]
 
 
-_SAFE_FIELDS = frozenset(
+class BatchFact(Fact):
+    evidence_text: Text
+
+
+class PostProposal(Contract):
+    post_id: Identifier
+    clues: list[Observation]
+    contextual_evidence: list[BatchFact]
+
+
+class BatchProposal(Contract):
+    posts: list[PostProposal]
+
+
+class PostEvidence(NamedTuple):
+    raw: str | ExtractionResult | Proposal | PostProposal
+    response_index: int | None = None
+
+    def bind(self, post: Post) -> tuple[str | ExtractionResult, list[TextSpan] | None]:
+        if not isinstance(self.raw, Proposal | PostProposal):
+            return self.raw, None
+        result = materialize(self.raw, post)
+        if isinstance(self.raw, Proposal):
+            return result, None
+        return result, [
+            _caption_span(
+                post.caption,
+                fact.evidence_text,
+                f"$.contextual_evidence[{i}].evidence_text",
+            )
+            for i, fact in enumerate(self.raw.contextual_evidence)
+        ]
+
+
+_SAFE_FIELDS = {"inferences", "category"} | frozenset(
     name
     for model in (
         Proposal,
+        PostProposal,
+        BatchProposal,
         Observation,
         Fact,
         BoundingBox,
@@ -96,9 +143,25 @@ def _caption_span(caption: str, quote: str, path: str) -> TextSpan:
 
 
 def parse_proposal(raw: str, post: Post) -> ExtractionResult:
-    proposal = Proposal.model_validate_json(raw)
+    return materialize(Proposal.model_validate_json(raw), post)
+
+
+def parse_batch(raw: str, posts: list[Post]) -> list[PostEvidence]:
+    rows = BatchProposal.model_validate_json(raw).posts
+    assigned = {row.post_id: (i, row) for i, row in enumerate(rows)}
+    if len(rows) != len(assigned):
+        raise Rejection("schema_error", "$.posts", "duplicate_post")
+    if set(assigned) != {p.id for p in posts}:
+        raise Rejection("evidence_mismatch", "$.posts", "missing_or_unexpected_post")
+    # Never zip source data to model order. Indices are local to the named post.
+    return [PostEvidence(assigned[p.id][1], assigned[p.id][0]) for p in posts]
+
+
+def materialize(
+    proposal: Proposal | PostProposal, post: Post, *, start: int = 0
+) -> ExtractionResult:
     clues = []
-    for index, item in enumerate(proposal.clues):
+    for index, item in enumerate(proposal.clues, start):
         path = f"$.clues[{index}]"
         caption = item.source == "caption"
         if (caption and item.box is not None) or (not caption and item.box is None):

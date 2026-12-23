@@ -16,6 +16,7 @@ from app.contracts import (
     TippingPoint,
 )
 from app.validation.normalization import birth_date, introductions, routine_time
+from app.validation.places import travel_date
 
 from .rules import direct, evaluate, exposure, key
 
@@ -63,6 +64,14 @@ class Scenario:
                         "$.evidence_text",
                         occurrence.span,
                     )[0]
+                elif clue.type == "travel_date" and key(quote) != key(
+                    clue.normalized_value
+                ):
+                    value = travel_date(
+                        captions[occurrence.post_id] if occurrence.span else quote,
+                        "$.evidence_text",
+                        occurrence.span,
+                    )[0]
                 if key(value) != key(clue.normalized_value):
                     raise ValueError("unsubstantiated evidence value")
         self.as_of = as_of
@@ -99,6 +108,7 @@ class Scenario:
         posts = sorted(batch.posts, key=lambda p: p.order)
         if (
             report.status != "complete"
+            or report.partial
             or report.evidence is None
             or any(p.status != "complete" or p.result is None for p in report.posts)
             or [p.post_id for p in report.posts] != [p.id for p in posts]

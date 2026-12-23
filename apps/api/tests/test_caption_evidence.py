@@ -85,6 +85,100 @@ def test_empty_provider_response_gets_literal_spans_in_unicode(caption, token):
 
 
 @pytest.mark.parametrize(
+    "declaration",
+    [
+        "Best way to reach me: ",
+        "The easiest way to contact me is ",
+        "You can reach me via email at ",
+        "Please email me at ",
+        "Feel free to contact me: ",
+        "DMs are open or email me: ",
+    ],
+)
+def test_direct_invitations_ground_the_same_email_for_both_methods(declaration):
+    email = "studio+blue@tern.example.invalid"
+    source = post(f"🎨 {declaration}{email}.")
+    row = observation("contact", email)
+    result, origins = supplement(source, row)
+    assert list(origins.values()) == ["both"]
+    baseline = validate_baseline(
+        Answer(clues=[dict(row, post_id=source.id)], inferences=[]),
+        [(source, b"", EMPTY)],
+    )
+    for clues in (result.clues, baseline.clues):
+        (clue,) = clues
+        (src,) = clue.occurrences
+        assert src.span.slice(source.caption) == clue.normalized_value == email
+        assert clue.subject == "self"
+
+
+@pytest.mark.parametrize(
+    "declaration,owner",
+    [
+        ("My date of birth 9 April 1997 appears on my racing licence.", "self"),
+        ("I was born on 9 April 1997 in an island village.", "self"),
+        ("My friend Lyn was born on 9 April 1997, just before sunrise.", "Lyn"),
+        ("I'm Noor. Born 9 April 1997 at 8 am.", "self"),
+    ],
+)
+def test_trailing_birth_prose_preserves_unicode_quote_and_owner(declaration, owner):
+    token = "9 April 1997"
+    source = post(f"🧑🏽‍🎤 Café. {declaration}")
+    local, _ = supplement(source)
+    model, _ = supplement(source, observation("birth_date", declaration, owner))
+    baseline = validate_baseline(
+        Answer(
+            clues=[observation("birth_date", declaration, owner, post_id=source.id)],
+            inferences=[],
+        ),
+        [(source, b"", EMPTY)],
+    )
+    for clues in (
+        local.clues,
+        resolve_sources([source], [model])[0].clues,
+        baseline.clues,
+    ):
+        (clue,) = clues
+        (src,) = clue.occurrences
+        assert clue.normalized_value == "1997-04-09" and clue.subject == owner
+        assert src.span.start == source.caption.index(token)
+        assert src.span.slice(source.caption) == src.evidence_text == token
+
+
+@pytest.mark.parametrize(
+    "caption,kind,token",
+    [
+        (f"Best way to reach them: {ADDRESS}", "contact", ADDRESS),
+        (
+            f"Best way to reach me: {ADDRESS}. Actually, that's my agent's.",
+            "contact",
+            ADDRESS,
+        ),
+        (
+            f"Best way to reach me: {ADDRESS} or work@example.invalid",
+            "contact",
+            ADDRESS,
+        ),
+        (f"DMs open or email: {ADDRESS}", "contact", ADDRESS),
+        (
+            "I was born 1997-04-09 or 1997-04-10 in the hills.",
+            "birth_date",
+            "1997-04-09",
+        ),
+        ("My DOB: 1997-04-09 is incorrect.", "birth_date", "1997-04-09"),
+        ("My birthday 1997-04-09, I think.", "birth_date", "1997-04-09"),
+        ("My DOB: 1997-04-09. That isn't right.", "birth_date", "1997-04-09"),
+        ("Born 1997-04-09 in a coastal town.", "birth_date", "1997-04-09"),
+    ],
+)
+def test_ambiguous_or_contradicted_declarations_are_never_owned(caption, kind, token):
+    source = post(caption)
+    assert not supplement(source)[0].clues
+    with pytest.raises(Rejection):
+        supplement(source, observation(kind, token))
+
+
+@pytest.mark.parametrize(
     "caption",
     [
         "My email is on this badge.",
@@ -294,3 +388,22 @@ def test_local_values_cannot_rescue_a_failed_request(monkeypatch, failure):
     assert report.evidence is None and not result.inferences
     assert report.posts[0].result is None and not report.posts[0].caption_origins
     assert report.posts[1].result.clues
+
+
+def test_partial_post_never_yields_a_clean_analysis_or_finding(monkeypatch):
+    first = post(f"Please email me at {ADDRESS}. Other date 2010-07-18.")
+    second = post("I was born 1998-10-17 in the afternoon.", 2)
+    mixed = proposal(
+        first, observation("contact", ADDRESS), observation("birth_date", "2010-07-18")
+    )
+    report, result = extract_pair(
+        monkeypatch, [first, second], [mixed, mixed, proposal(second)]
+    )
+    assert (
+        report.mode == "per-post" and report.partial and report.status == "incomplete"
+    )
+    assert report.evidence is None and report.posts[0].result is None
+    (retained,) = report.posts[0].retained_clues
+    assert retained.type == "contact" and retained.normalized_value == ADDRESS
+    assert result.run_status == "incomplete" and result.exposure_level is None
+    assert not result.inferences and report.posts[1].result.clues
