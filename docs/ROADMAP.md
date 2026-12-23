@@ -9,7 +9,8 @@ Solo plan · 21–27 December 2026 · All dates in IST. These are planned milest
 | Dec 22 | 2 · Extraction | Five fictional posts yield traceable clues. Validate image regions, captions, metadata stripping, retry behavior and incomplete runs. |
 | Dec 22–23 | 3 · Reasoning | Test all five rules with positive, incompatible and unknown contexts. Test duplicate occurrences, alternative support paths and minimum-cost edits. |
 | Dec 23 | 4 · End-to-end proof | Apply an actual edit and reanalyse all five posts from scratch. Confirm the targeted exposure disappears and unrelated evidence survives. |
-| Dec 24 | 5 · Product interface | Finalize branding here. A judge can inspect evidence, find the tipping point, exclude and restore posts, compare edits and distinguish replay from simulation. |
+| Dec 23 | 5A · Public-demo integration | **Complete (local checkpoint).** Dev proxy, explicit CORS, typed API client, nonvisual state/evidence helpers, and 17 hash-checked fictional & historical replay assets bundled. |
+| Dec 24 | 5B · Product interface | **Awaiting design approval.** Finalize branding here. A judge can inspect evidence, view the graph, find the tipping point, exclude and restore posts, compare edits and distinguish historical replay from simulation. |
 | Dec 25 | 6A · Evaluation and deployment | Publish results against the baseline. Check the public link signed out. Verify zero live model calls and no public upload route. |
 | Dec 26 | 6B · Submission | Submit one Devpost entry in AI + Cybersecurity with video, code access and written description. Verify every link signed out. |
 | Dec 27 | Buffer | Resolve submission issues before the 10:30 PM IST deadline. |

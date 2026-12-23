@@ -1,6 +1,6 @@
 # Unshwn
 
-Phase 4 adds local image and caption edits and fresh re-analysis of the approved fictional example. The public API runs offline. No public upload or model route is enabled.
+Phase 5A adds public-demo integration infrastructure (Vite dev proxy, optional explicit CORS allowlist, typed frontend API client and state/evidence utilities, and 17 validated static fictional and historical replay assets). The public API runs offline. No public upload or model route is enabled. Phase 5B UI implementation awaits design approval.
 
 ## Setup
 
@@ -16,17 +16,35 @@ If `python` is unavailable, replace it in the setup command with `& 'C:\path\to\
 
 ## Run
 
-Start the web app at <http://localhost:5173> in one PowerShell window.
+Start the web app at <http://localhost:5173> in one PowerShell window. Vite proxies `/health`, `/recompute` and `/fix` to `VITE_DEV_API_TARGET` (default `http://127.0.0.1:8000`).
 
 ```powershell
 corepack.cmd pnpm --filter @unshwn/web dev
 ```
 
-Start the API in a second window. [GET /health](http://127.0.0.1:8000/health) returns HTTP 200 with `{"status":"ok"}`.
+Start the API in a second window. [GET /health](http://127.0.0.1:8000/health) returns HTTP 200 with `{"status":"ok"}`. For cross-origin deployments, set `UNSHWN_CORS_ORIGINS` to explicit comma-separated origins (wildcards are rejected).
 
 ```powershell
 .\apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
 ```
+
+## Public demo assets
+
+The approved `mira` fictional assets and pinned historical Gemini Phase 4 replay (`a4676913225817d5`) are bundled under `apps/web/public/demo/mira/` so a clean checkout does not require the untracked `artifacts/` directory. Validate the bundled hashes offline with:
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe apps/api/scripts/export_demo_assets.py --check
+```
+
+To re-export from the local verified Phase 4 artifact (fails closed on missing or corrupted records):
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe apps/api/scripts/export_demo_assets.py
+```
+
+The historical Gemini verification checked a `caption_edit` on `p3` (cost 3) from an earlier extraction run and predates per-request trace recording (`model` and `request_trace` are absent). The current `/fix` optimizer produces a simulated two-blur plan on `p1` and `p2` (cost 2). The frontend must keep historical replay strictly separate from simulated interventions and never mark a simulated plan verified.
+
+Live extraction remains constrained by provider availability and validation failures (`batch-evaluation-v1` completed 3/12 pipeline and 4/12 single-prompt attempts before `ValidationIssue` diagnostics were added; legacy per-post runs saw HTTP 503/504 and transport timeouts). `per-post` remains the default mode; `batch` stays experimental.
 
 ## Offline reasoning benchmark
 

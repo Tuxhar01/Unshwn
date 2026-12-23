@@ -1,0 +1,393 @@
+{
+  "analysis_date": "2026-12-21",
+  "assets": {
+    "after": {
+      "p1": "/demo/mira/verification/after/p1.png",
+      "p2": "/demo/mira/verification/after/p2.png",
+      "p3": "/demo/mira/verification/after/p3.png",
+      "p4": "/demo/mira/verification/after/p4.png",
+      "p5": "/demo/mira/verification/after/p5.png"
+    },
+    "before": {
+      "p1": "/demo/mira/verification/before/p1.png",
+      "p2": "/demo/mira/verification/before/p2.png",
+      "p3": "/demo/mira/verification/before/p3.png",
+      "p4": "/demo/mira/verification/before/p4.png",
+      "p5": "/demo/mira/verification/before/p5.png"
+    },
+    "sha256": {
+      "after/p1.png": "cccb02cf90bc0b14ecdb5e2656a484bf0cff7f9857bfcd4b5f62878db6b7de12",
+      "after/p2.png": "5e2561d11549b8fafd590e48fc1b68e1021d95af187840bb08d9613592bf618a",
+      "after/p3.png": "14c299027929a1c1a7265e4a26fc6c1b95ba8fbefeb644c3dce1c3fa80b220a7",
+      "after/p4.png": "30edcbccabbf145acf9d67f509b01152de00ec2a330ad3d8fe38f1fb99187907",
+      "after/p5.png": "4b3624d447941c04b4195d72c2628c15b96e870166451096fdb3d3107d536203",
+      "before/p1.png": "cccb02cf90bc0b14ecdb5e2656a484bf0cff7f9857bfcd4b5f62878db6b7de12",
+      "before/p2.png": "5e2561d11549b8fafd590e48fc1b68e1021d95af187840bb08d9613592bf618a",
+      "before/p3.png": "14c299027929a1c1a7265e4a26fc6c1b95ba8fbefeb644c3dce1c3fa80b220a7",
+      "before/p4.png": "30edcbccabbf145acf9d67f509b01152de00ec2a330ad3d8fe38f1fb99187907",
+      "before/p5.png": "4b3624d447941c04b4195d72c2628c15b96e870166451096fdb3d3107d536203"
+    }
+  },
+  "binding": {
+    "edit_version": "ab24b8589c80ad8ab2e54a26da165e8d70ecd0310b5f1c7107b0fc9256d23c67",
+    "input_version": "e363eb15ea01862989f9c14b40654cf635aea6fb4839b94a06709b1509414f1d",
+    "output_version": "84922e210dd227a13ed7be94ac807c16f3b235b4d3c511ae3fe3c1b9a2ea4f63"
+  },
+  "binding_note": "Saved verification is bound to the exact historical extraction run and caption edit on p3 (cost 3). It is presented as an immutable historical replay separate from the current simulated /fix plan.",
+  "label": "Previously verified \u00b7 saved run",
+  "mode": "per-post",
+  "model": null,
+  "model_note": "The historical Phase 4 record predates per-request trace recording; it does not embed the exact model string or request trace.",
+  "provider": "gemini",
+  "receipt": "a4676913225817d5fd189b0f1dfb5f1cdbb82402f0a37e6cc7b59d40e1514b47",
+  "region_ocr": {},
+  "request_trace_recorded": false,
+  "verification": {
+    "after": {
+      "clues": [
+        {
+          "dismissed": false,
+          "id": "2-p1-c0",
+          "normalized_value": "mira@example.invalid",
+          "occurrences": [
+            {
+              "box": {
+                "height": 0.07625,
+                "width": 0.5191666666666667,
+                "x": 0.12333333333333334,
+                "y": 0.64
+              },
+              "evidence_text": "mira@example.invalid",
+              "id": "2-p1-o0",
+              "legibility": "legible",
+              "metadata_field": null,
+              "post_id": "p1",
+              "source": "image",
+              "span": null
+            },
+            {
+              "box": {
+                "height": 0.07625,
+                "width": 0.5191666666666667,
+                "x": 0.3433333333333333,
+                "y": 0.87
+              },
+              "evidence_text": "mira@example.invalid",
+              "id": "2-p2-o0",
+              "legibility": "legible",
+              "metadata_field": null,
+              "post_id": "p2",
+              "source": "image",
+              "span": null
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "self",
+          "time_context": "unknown",
+          "type": "contact"
+        },
+        {
+          "dismissed": false,
+          "id": "2-p4-c0",
+          "normalized_value": "1999-11-03",
+          "occurrences": [
+            {
+              "box": null,
+              "evidence_text": "1999-11-03",
+              "id": "2-p4-o0",
+              "legibility": "explicit",
+              "metadata_field": null,
+              "post_id": "p4",
+              "source": "caption",
+              "span": {
+                "end": 36,
+                "start": 26
+              }
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "Sol",
+          "time_context": "1999-11-03",
+          "type": "birth_date"
+        },
+        {
+          "dismissed": false,
+          "id": "2-p5-c0",
+          "normalized_value": "Clouds drifting over a hillside.",
+          "occurrences": [
+            {
+              "box": null,
+              "evidence_text": "Clouds drifting over a hillside.",
+              "id": "2-p5-o0",
+              "legibility": "explicit",
+              "metadata_field": null,
+              "post_id": "p5",
+              "source": "caption",
+              "span": {
+                "end": 32,
+                "start": 0
+              }
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "unknown",
+          "time_context": "unknown",
+          "type": "landmark"
+        }
+      ],
+      "contextual_evidence": [],
+      "exposure_level": "no_rules_triggered",
+      "inferences": [],
+      "posts": [
+        {
+          "caption": "I\u2019m Mira. This is my fictional contact card.",
+          "id": "p1",
+          "image_ref": "card.png",
+          "order": 1
+        },
+        {
+          "caption": "I put my own email on our club poster too.",
+          "id": "p2",
+          "image_ref": "poster.png",
+          "order": 2
+        },
+        {
+          "caption": "\ud83c\udf82 I\u2019m Mira. I was born on .",
+          "id": "p3",
+          "image_ref": "cake.png",
+          "order": 3
+        },
+        {
+          "caption": "My friend Sol was born on 1999-11-03.",
+          "id": "p4",
+          "image_ref": "balloons.png",
+          "order": 4
+        },
+        {
+          "caption": "Clouds drifting over a hillside.",
+          "id": "p5",
+          "image_ref": "landscape.jpg",
+          "order": 5
+        }
+      ],
+      "provenance": "saved",
+      "questions": [],
+      "run_status": "complete",
+      "version": "84922e210dd227a13ed7be94ac807c16f3b235b4d3c511ae3fe3c1b9a2ea4f63"
+    },
+    "before": {
+      "clues": [
+        {
+          "dismissed": false,
+          "id": "2-p1-c0",
+          "normalized_value": "mira@example.invalid",
+          "occurrences": [
+            {
+              "box": {
+                "height": 0.07625,
+                "width": 0.5191666666666667,
+                "x": 0.12333333333333334,
+                "y": 0.64
+              },
+              "evidence_text": "mira@example.invalid",
+              "id": "2-p1-o0",
+              "legibility": "legible",
+              "metadata_field": null,
+              "post_id": "p1",
+              "source": "image",
+              "span": null
+            },
+            {
+              "box": {
+                "height": 0.07625,
+                "width": 0.5191666666666667,
+                "x": 0.3433333333333333,
+                "y": 0.87
+              },
+              "evidence_text": "mira@example.invalid",
+              "id": "2-p2-o0",
+              "legibility": "legible",
+              "metadata_field": null,
+              "post_id": "p2",
+              "source": "image",
+              "span": null
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "self",
+          "time_context": "unknown",
+          "type": "contact"
+        },
+        {
+          "dismissed": false,
+          "id": "2-p3-c0",
+          "normalized_value": "I\u2019m Mira",
+          "occurrences": [
+            {
+              "box": null,
+              "evidence_text": "I\u2019m Mira",
+              "id": "2-p3-o0",
+              "legibility": "explicit",
+              "metadata_field": null,
+              "post_id": "p3",
+              "source": "caption",
+              "span": {
+                "end": 10,
+                "start": 2
+              }
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "Mira",
+          "time_context": "unknown",
+          "type": "identifier"
+        },
+        {
+          "dismissed": false,
+          "id": "2-p3-c1",
+          "normalized_value": "2001-05-16",
+          "occurrences": [
+            {
+              "box": null,
+              "evidence_text": "2001-05-16",
+              "id": "2-p3-o1",
+              "legibility": "explicit",
+              "metadata_field": null,
+              "post_id": "p3",
+              "source": "caption",
+              "span": {
+                "end": 36,
+                "start": 26
+              }
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "self",
+          "time_context": "2001-05-16",
+          "type": "birth_date"
+        },
+        {
+          "dismissed": false,
+          "id": "2-p4-c0",
+          "normalized_value": "1999-11-03",
+          "occurrences": [
+            {
+              "box": null,
+              "evidence_text": "1999-11-03",
+              "id": "2-p4-o0",
+              "legibility": "explicit",
+              "metadata_field": null,
+              "post_id": "p4",
+              "source": "caption",
+              "span": {
+                "end": 36,
+                "start": 26
+              }
+            }
+          ],
+          "place_context": "unknown",
+          "subject": "Sol",
+          "time_context": "unknown",
+          "type": "birth_date"
+        }
+      ],
+      "contextual_evidence": [],
+      "exposure_level": "high",
+      "inferences": [
+        {
+          "category": "impersonation_risk",
+          "evidence_level": "corroborated",
+          "id": "impersonation_risk-06c604b332b386b6",
+          "severity": 4,
+          "statement": "A birth date and a contact or identifier refer to the same person.",
+          "support_sets": [
+            [
+              "2-p1-c0",
+              "2-p3-c0",
+              "2-p3-c1"
+            ],
+            [
+              "2-p1-c0",
+              "2-p3-c1"
+            ],
+            [
+              "2-p3-c0",
+              "2-p3-c1"
+            ]
+          ]
+        }
+      ],
+      "posts": [
+        {
+          "caption": "I\u2019m Mira. This is my fictional contact card.",
+          "id": "p1",
+          "image_ref": "card.png",
+          "order": 1
+        },
+        {
+          "caption": "I put my own email on our club poster too.",
+          "id": "p2",
+          "image_ref": "poster.png",
+          "order": 2
+        },
+        {
+          "caption": "\ud83c\udf82 I\u2019m Mira. I was born on 2001-05-16.",
+          "id": "p3",
+          "image_ref": "cake.png",
+          "order": 3
+        },
+        {
+          "caption": "My friend Sol was born on 1999-11-03.",
+          "id": "p4",
+          "image_ref": "balloons.png",
+          "order": 4
+        },
+        {
+          "caption": "Clouds drifting over a hillside.",
+          "id": "p5",
+          "image_ref": "landscape.jpg",
+          "order": 5
+        }
+      ],
+      "provenance": "saved",
+      "questions": [],
+      "run_status": "complete",
+      "version": "e363eb15ea01862989f9c14b40654cf635aea6fb4839b94a06709b1509414f1d"
+    },
+    "detail_obscured": true,
+    "fix": {
+      "actions": [
+        {
+          "box": null,
+          "cost": 3,
+          "id": "caption_edit-018ca8fc3eb0b95358ba6b14",
+          "kind": "caption_edit",
+          "occurrence_ids": [
+            "2-p3-o1"
+          ],
+          "post_id": "p3",
+          "span": {
+            "end": 36,
+            "start": 26
+          }
+        }
+      ],
+      "approximate": false,
+      "edit_version": "ab24b8589c80ad8ab2e54a26da165e8d70ecd0310b5f1c7107b0fc9256d23c67",
+      "inferences_removed": [
+        "impersonation_risk-06c604b332b386b6"
+      ],
+      "occurrences_affected": [
+        "2-p3-o1"
+      ],
+      "total_cost": 3,
+      "verified": true
+    },
+    "saved_run": {
+      "edit_version": "ab24b8589c80ad8ab2e54a26da165e8d70ecd0310b5f1c7107b0fc9256d23c67",
+      "input_version": "e363eb15ea01862989f9c14b40654cf635aea6fb4839b94a06709b1509414f1d",
+      "output_version": "84922e210dd227a13ed7be94ac807c16f3b235b4d3c511ae3fe3c1b9a2ea4f63"
+    },
+    "status": "saved"
+  }
+}

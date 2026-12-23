@@ -1,8 +1,11 @@
+import os
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.contracts import (
@@ -19,8 +22,34 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-def create_app(*, private: bool = False, as_of: date | None = None) -> FastAPI:
+def _configured_origins(explicit: Sequence[str] | None) -> list[str]:
+    raw = (
+        explicit
+        if explicit is not None
+        else [o.strip() for o in os.environ.get("UNSHWN_CORS_ORIGINS", "").split(",")]
+    )
+    origins = [origin for origin in raw if origin]
+    if any(origin == "*" for origin in origins):
+        raise ValueError("wildcard CORS origins are not permitted")
+    return origins
+
+
+def create_app(
+    *,
+    private: bool = False,
+    as_of: date | None = None,
+    cors_origins: Sequence[str] | None = None,
+) -> FastAPI:
     api = FastAPI(title="Unshwn")
+    origins = _configured_origins(cors_origins)
+    if origins:
+        api.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type"],
+        )
     api.get("/health")(health)
     if private:
         from app.routes.redaction import router

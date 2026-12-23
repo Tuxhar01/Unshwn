@@ -1,0 +1,41 @@
+{
+  "fixture_id": "mira",
+  "posts": [
+    {
+      "image_ref": "card.png",
+      "order": 1,
+      "post_id": "p1",
+      "sha256": "cccb02cf90bc0b14ecdb5e2656a484bf0cff7f9857bfcd4b5f62878db6b7de12",
+      "url": "/demo/mira/posts/card.png"
+    },
+    {
+      "image_ref": "poster.png",
+      "order": 2,
+      "post_id": "p2",
+      "sha256": "5e2561d11549b8fafd590e48fc1b68e1021d95af187840bb08d9613592bf618a",
+      "url": "/demo/mira/posts/poster.png"
+    },
+    {
+      "image_ref": "cake.png",
+      "order": 3,
+      "post_id": "p3",
+      "sha256": "14c299027929a1c1a7265e4a26fc6c1b95ba8fbefeb644c3dce1c3fa80b220a7",
+      "url": "/demo/mira/posts/cake.png"
+    },
+    {
+      "image_ref": "balloons.png",
+      "order": 4,
+      "post_id": "p4",
+      "sha256": "30edcbccabbf145acf9d67f509b01152de00ec2a330ad3d8fe38f1fb99187907",
+      "url": "/demo/mira/posts/balloons.png"
+    },
+    {
+      "image_ref": "landscape.jpg",
+      "order": 5,
+      "post_id": "p5",
+      "sha256": "27fd49998239c41dfe5346beea838f6da4d43faf42246a1ce687f8c8704b91e1",
+      "url": "/demo/mira/posts/landscape.jpg"
+    }
+  ],
+  "verification_url": "/demo/mira/verification/replay.json"
+}
