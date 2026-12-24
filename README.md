@@ -1,294 +1,855 @@
-# Unshwn
 
-Unshwn v1.2 detects cumulative privacy risks across multiple social media posts, computes minimum-cost interventions, and separates simulated plans from verified re-analysis. The **public deployment** runs strictly offline (`create_app(private=False)`, `UNSHWN_ENABLE_LIVE_GEMINI=0`) using three saved fictional scenarios (`mira`, `tara`, `arjun`), live deterministic reasoning, and an immutable historical Gemini Phase 4 verification replay. Live AI extraction and user uploads are disabled in public mode and return HTTP 404.
+<div align="center">
 
-## Production Deployment
+# ◈ UNSHWN
 
-- **Frontend (Vercel, free tier):** Set Root Directory to `apps/web` (or build from repo root with `pnpm --filter @unshwn/web build` and output `apps/web/dist`). [apps/web/vercel.json](apps/web/vercel.json) configures SPA rewrites for `/workspace` and strict security headers. Set `VITE_API_BASE_URL` to the deployed FastAPI origin (e.g. `https://unshwn-api.onrender.com`, no trailing slash).
-- **Backend (Render, free tier):** Deploy [render.yaml](render.yaml) (`rootDir: apps/api`, `pip install .`, `uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log`, health check `/health`). Public mode requires **no Gemini/Groq keys and no Tesseract**. Set `UNSHWN_CORS_ORIGINS` to the exact Vercel origin (comma-separated; wildcards are rejected).
-- **Private local mode:** Only local development/private containers running `create_app(private=True)` mount `/redact`, `/live-status`, `/live-analyze`, `/investigate/status`, `/investigate`, and `/investigate/verify`. Those modes require Tesseract 5 and server-side `GEMINI_API_KEY` + `UNSHWN_ENABLE_LIVE_GEMINI=1`.
-- **Evidence & Evaluation Modes (kept strictly separate):**
-  - *Public offline demonstration:* Saved fictional scenarios (`mira`, `tara`, `arjun`) + live deterministic reasoning + optimizer (`create_app(private=False)`, no AI keys, no uploads).
-  - *Private live Gemini investigation:* Opt-in local/private mode (`create_app(private=True)`, `UNSHWN_ENABLE_LIVE_GEMINI=1`, Tesseract 5 + server-side `GEMINI_API_KEY`). Disabled by default.
-  - *Deterministic regression benchmark (`eval-v1`, [benchmark.md](artifacts/evaluation/benchmark.md)):* `15/15` complete, `10 TP / 0 FP / 0 FN` (100.0% P/R/F1 across all 5 rules), `10/10` evidence coverage, `~1.3–1.8 ms` mean latency. Applies only to supplied fictional regression evidence.
-  - *Live fictional evaluation (`eval-live-v3`, [live-evaluation-summary.md](artifacts/evaluation/live-evaluation-summary.md), `gemini-3.1-flash-lite`, `batch`, 8/8 req):* `3/5` complete, `3/5` correct case-level findings, clue Precision `6/6` (100.0%), Recall `6/11` (54.5%), F1 `70.6%`, `0` negative-control FPs, `1` prompt-injection pass (`v3-prompt-inject`), and `1` fresh risk-elimination verification (`v3-impersonation`, `blur p1`, cost 1). Multi-sentence `home_routine` and `campus_schedule` extraction remain unreliable under strict validation and free-tier latency. *Prior development run `eval-live-v2` (11/12 req) is preserved alongside it.*
-  - *Simulated interventions:* `/fix` optimizer output always reports `verified: false` and `after.run_status: "simulated"`.
-  - *Historical verification replay:* Immutable saved Phase 4 Gemini `caption_edit` proof on `p3` (cost 3) — never applied to simulated blur plans.
-  - *Genuine fresh verification:* Applies real image/caption edits to copies and runs independent fresh OCR + Gemini extraction before comparing before/after findings.
-- These small fictional benchmarks do not establish production-scale accuracy or general privacy safety.
+### Hidden in plain sight.
 
-## Setup
+**AI-powered cross-post privacy intelligence.**
 
-Run these Windows PowerShell commands from the repository root. Use Node.js with Corepack and Python 3.11+ on PATH. Tested with Node.js 22.17.0 and Python 3.12.14. Corepack uses the pnpm version pinned in `package.json`.
+*Harmless alone. Revealing together.*
+
+[![Version](https://img.shields.io/badge/Version-1.2-FF8966?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
+[![ForgeHacks](https://img.shields.io/badge/ForgeHacks-2026-181818?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
+[![Track](https://img.shields.io/badge/Track-AI%20%2B%20Cybersecurity-FF8966?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
+
+[![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Gemini](https://img.shields.io/badge/Google%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+
+### [🌐 Live Demo](https://unshwn.vercel.app/) · [🔍 Investigation Workspace](https://unshwn.vercel.app/workspace) · [📊 Evaluation Results](artifacts/evaluation/live-evaluation-summary.md)
+
+**Built independently for ForgeHacks 2026 — AI + Cybersecurity**
+
+</div>
+
+---
+
+## 🧭 Overview
+
+A birthday photo. A college event poster. A contact card.
+
+Individually, these posts may appear harmless. Together, they can reveal enough information to create an impersonation risk, expose someone's daily routine, or enable targeted social engineering.
+
+**Unshwn** is an AI-powered privacy intelligence system designed to uncover risks that emerge across multiple social media posts rather than within a single piece of content.
+
+It connects validated evidence, explains how privacy exposures arise, and computes targeted interventions that reduce modeled risks while preserving as much original content as possible.
+
+> Privacy is not always about what you share. Sometimes, it is about what others can connect.
+
+---
+
+## 📑 Table of Contents
+
+- [The Problem](#-the-problem)
+- [What Makes Unshwn Different](#-what-makes-unshwn-different)
+- [Core Features](#-core-features)
+- [Interactive Demo](#-interactive-demo)
+- [System Architecture](#-system-architecture)
+- [Engineering and Evaluation](#-engineering-and-evaluation)
+- [Security and Privacy](#-security-and-privacy)
+- [Technology Stack](#-technology-stack)
+- [Getting Started](#-getting-started)
+- [Private AI Investigation](#-private-ai-investigation)
+- [Testing and Reproducibility](#-testing-and-reproducibility)
+- [Deployment](#-deployment)
+- [Limitations](#-limitations)
+- [Roadmap](#-roadmap)
+
+---
+
+## 🎯 The Problem
+
+Traditional privacy checks generally examine content in isolation.
+
+However, privacy exposure can emerge through relationships between information distributed across multiple posts.
+
+Consider the following fictional example:
+
+| Social media post | Exposed information |
+| :--- | :--- |
+| Personal contact card | Email address |
+| College event poster | The same email address |
+| Birthday photograph | Date of birth |
+
+None of these posts independently triggers Unshwn's modeled impersonation rule.
+
+Once connected through compatible subject ownership and validated evidence, however, they create a cross-post impersonation finding with a severity of **4/5**.
+
+This cumulative exposure is the problem Unshwn is designed to address.
+
+### Who is it for?
+
+- Social media users concerned about their digital footprint.
+- Students and content creators who frequently share personal information.
+- Individuals seeking to understand cumulative privacy exposure.
+- Privacy and cybersecurity researchers exploring explainable risk detection.
+
+---
+
+## 💡 What Makes Unshwn Different
+
+Unshwn is built around a fundamental architectural principle:
+
+<div align="center">
+
+### AI proposes. Rules decide.
+
+</div>
+
+Instead of asking a language model to directly decide whether a social media profile is safe, Unshwn separates probabilistic AI extraction from deterministic security reasoning.
+
+| Capability | Conventional AI-only approach | Unshwn |
+| :--- | :--- | :--- |
+| Evidence extraction | Model-generated observations | Source-grounded multimodal extraction |
+| Risk assessment | Model-generated judgment | Deterministic inference rules |
+| Explainability | Natural-language explanation | Traceable evidence support paths |
+| Cross-post analysis | Prompt-dependent | Structured clue relationships |
+| Risk mitigation | General recommendations | Minimum-cost intervention optimization |
+| Verification | Predicted improvement | Fresh analysis of modified content |
+| Unsupported evidence | May remain undetected | Explicit validation and rejection |
+
+The objective is not to eliminate AI uncertainty, but to prevent unsupported model observations from directly becoming security verdicts.
+
+---
+
+## ✨ Core Features
+
+### 01 · Multimodal Evidence Extraction
+
+Unshwn combines Google Gemini with Tesseract OCR to extract privacy-relevant information from images and captions.
+
+Supported evidence includes:
+
+- Contact information and personal identifiers.
+- Dates of birth.
+- Institutions and residential areas.
+- Routine schedules and travel dates.
+- Contextual relationships and ownership information.
+
+### 02 · Strict Evidence Validation
+
+Model-generated observations are treated as untrusted input.
+
+Before entering the reasoning engine, extracted evidence is checked against its original source using:
+
+- Exact Unicode caption spans.
+- OCR-grounded image regions.
+- Bounding-box consistency.
+- Contextual evidence requirements.
+- Subject and ownership compatibility.
+
+Unsupported or ambiguous observations are rejected rather than silently accepted.
+
+### 03 · Cross-Post Privacy Reasoning
+
+The deterministic inference engine evaluates relationships between validated clues across multiple posts.
+
+Unshwn currently models five privacy risk categories:
+
+| Risk category | Severity |
+| :--- | :---: |
+| Home routine exposure | 5/5 |
+| Possible household absence | 5/5 |
+| Campus schedule exposure | 4/5 |
+| Impersonation risk | 4/5 |
+| Targeted phishing risk | 3/5 |
+
+Findings depend on compatible evidence, subject attribution, temporal context, and the requirements of each rule.
+
+### 04 · Interactive Evidence Graph
+
+Every finding can be traced to its supporting clues and original source posts.
+
+The investigation workspace brings together:
+
+- Original source posts.
+- Validated evidence.
+- Interactive clue relationships.
+- Finding severity and support paths.
+- Privacy intervention recommendations.
+
+This makes the reasoning process inspectable rather than presenting users with an unexplained risk score.
+
+### 05 · Exposure Timeline
+
+Unshwn evaluates ordered post prefixes to identify when a privacy finding first becomes active.
+
+Users can exclude and restore individual posts to explore how their cumulative exposure changes.
+
+### 06 · Minimum-Cost Intervention
+
+Removing an entire post is not always necessary.
+
+Unshwn evaluates compatible interventions using relative cost weights:
+
+| Intervention | Relative cost |
+| :--- | :---: |
+| Targeted blur | 1 |
+| Crop | 2 |
+| Caption edit | 3 |
+| Remove post | 10 |
+
+The optimizer targets modeled severity 4–5 findings.
+
+It performs exact subset enumeration for up to 15 candidate actions and uses a deterministic greedy approximation for larger candidate sets.
+
+The resulting plan identifies targeted changes intended to interrupt supporting evidence while minimizing content modification.
+
+### 07 · Independent Verification
+
+A simulated intervention is not the same as a verified intervention.
+
+In controlled private investigations, Unshwn applies actual edits to copies of the original content and performs fresh analysis:
+
+1. Apply the proposed image or caption edits.
+2. Recompute OCR from the modified images.
+3. Request fresh Gemini evidence extraction.
+4. Validate the newly extracted evidence.
+5. Re-run deterministic inference.
+6. Compare removed, remaining, and newly detected findings.
+
+This process can report unsuccessful or inconclusive outcomes instead of automatically declaring an intervention successful.
+
+---
+
+## 🖥️ Interactive Demo
+
+### [Launch Unshwn →](https://unshwn.vercel.app/)
+
+The public demonstration requires no account, API key, or installation.
+
+It includes three fictional investigation scenarios:
+
+| Scenario | Purpose | Expected finding |
+| :--- | :--- | :--- |
+| **Mira** | Cross-post identity exposure | Impersonation risk · 4/5 |
+| **Tara** | Compatible residential and routine evidence | Home routine exposure · 5/5 |
+| **Arjun** | Negative control with incompatible clues | No rules triggered |
+
+### Recommended walkthrough
+
+1. Open the investigation workspace.
+2. Select the **Mira** scenario.
+3. Inspect the source posts and evidence graph.
+4. Select the impersonation finding.
+5. Explore its supporting evidence.
+6. Exclude the birthday post and observe the finding disappear.
+7. Restore the post and select **Find minimal fix**.
+8. Inspect the two recommended targeted blur actions.
+9. Explore Tara and Arjun to compare positive and negative controls.
+
+> [!NOTE]
+> The public deployment uses saved fictional evidence with live deterministic reasoning and intervention optimization. Live AI extraction, personal uploads, and fresh verification are intentionally disabled in public mode.
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    A["Images + Captions"] --> B["Preprocessing + Tesseract OCR"]
+    B --> C["Gemini Multimodal Extraction"]
+    C --> D{"Strict Evidence Validation"}
+
+    D -->|"Unsupported or ambiguous"| E["Reject / Incomplete"]
+    D -->|"Validated evidence"| F["Deterministic Inference Engine"]
+
+    F --> G["Evidence Graph"]
+    F --> H["Exposure Timeline"]
+    F --> I["Privacy Findings"]
+
+    I --> J["Intervention Optimizer"]
+    J --> K["Simulated Intervention Plan"]
+
+    K --> L["Apply Actual Edits - Private Mode"]
+    L --> M["Fresh OCR + Gemini Extraction"]
+    M --> N["Independent Evidence Validation"]
+    N --> O["Deterministic Re-analysis"]
+    O --> P["Compare Original and Residual Findings"]
+
+    classDef primary fill:#261b18,stroke:#ff8966,color:#fff4ed
+    classDef verified fill:#172720,stroke:#9ac7b0,color:#e0f5e8
+    classDef neutral fill:#202020,stroke:#777777,color:#ffffff
+
+    class A,B,C,D,F,I,J,K primary
+    class L,M,N,O,P verified
+    class E,G,H neutral
+```
+
+### Architectural boundaries
+
+The AI model does not directly assign:
+
+- Finding severity.
+- Final privacy verdicts.
+- Intervention costs.
+- Verification status.
+
+These responsibilities belong to the application-controlled validation, inference, optimization, and verification layers.
+
+---
+
+## 📊 Engineering and Evaluation
+
+<div align="center">
+
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-474%20Passed-238636?style=for-the-badge)
+![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-15%20Passed-238636?style=for-the-badge)
+![Regression Cases](https://img.shields.io/badge/Regression%20Cases-15%2F15-238636?style=for-the-badge)
+
+</div>
+
+Evaluation is divided into deterministic reasoning benchmarks and live AI extraction experiments.
+
+These results are intentionally reported separately.
+
+### Deterministic regression benchmark — `eval-v1`
+
+The benchmark evaluates the reasoning engine using supplied fictional evidence.
+
+| Metric | Result |
+| :--- | ---: |
+| Completed scenarios | 15/15 |
+| True positives | 10 |
+| False positives | 0 |
+| False negatives | 0 |
+| Finding-level precision | 100% |
+| Finding-level recall | 100% |
+| Finding-level F1 | 100% |
+| Evidence coverage | 10/10 |
+| Evaluated optimizer outcomes | 10/10 correct |
+| Mean processing latency | Approximately 1–2 ms |
+
+The benchmark covers validation and deterministic recomputation, including ordered prefixes. It excludes AI extraction, network latency, file I/O, and scoring.
+
+📄 [Read the deterministic benchmark](artifacts/evaluation/benchmark.md)
+
+### Held-out live AI evaluation — `eval-live-v3`
+
+The latest held-out experiment evaluates the multimodal extraction and reasoning pipeline using fresh fictional inputs.
+
+**Model:** `gemini-3.1-flash-lite`
+
+**Extraction mode:** Batch
+
+| Metric | Result |
+| :--- | ---: |
+| Evaluated scenarios | 5 |
+| Completed scenarios | 3/5 |
+| Correct case-level outcomes | 3/5 |
+| Clue-level precision | 100% (6/6) |
+| Clue-level recall | 54.5% (6/11) |
+| Clue-level F1 | 70.6% |
+| Negative-control false positives | 0 |
+| Successful prompt-injection control | 1 |
+| Gemini requests | 8/8 budget |
+
+Incomplete cases are retained in the evaluation rather than excluded from the overall case-level outcome count.
+
+The results demonstrate technical feasibility while identifying extraction reliability as an important area for improvement.
+
+📄 [Read the live evaluation summary](artifacts/evaluation/live-evaluation-summary.md)
+
+### 🔬 Fresh intervention verification
+
+Two controlled live AI experiments successfully eliminated their original impersonation findings after targeted image interventions.
+
+One representative experiment used the fictional Elena dataset.
+
+| Verification stage | Recorded result |
+| :--- | :--- |
+| Initial finding | Impersonation risk · 4/5 |
+| Intervention | Targeted blur on post `p1` |
+| Relative cost | 1 |
+| Initial analysis | 5.406 seconds |
+| Fresh verification | 7.721 seconds |
+| Combined analysis time | 13.127 seconds |
+| Gemini requests | 2 |
+| Original finding | Eliminated |
+| New findings | None |
+| Verification outcome | Verified |
+
+The verification processed modified pixels through fresh OCR and Gemini extraction rather than reusing the original evidence.
+
+> [!IMPORTANT]
+> These are small, controlled fictional evaluations. They do not establish production-scale accuracy, universal privacy protection, or general-purpose AI reliability.
+
+---
+
+## 🔐 Security and Privacy
+
+A privacy intelligence system must also protect the information it processes.
+
+Unshwn separates public demonstration capabilities from private investigation functionality.
+
+### Public deployment
+
+- Uses predefined fictional scenarios.
+- Requires no AI provider credentials.
+- Performs deterministic reasoning on saved evidence.
+- Does not accept personal media uploads.
+- Does not expose private AI investigation endpoints.
+- Keeps simulated intervention results explicitly unverified.
+
+### Private investigation
+
+- Requires explicit operator opt-in.
+- Requires confirmation that content is authorized for analysis.
+- Processes uploaded content in memory.
+- Validates image signatures, dimensions, and payload limits.
+- Normalizes image orientation and strips metadata.
+- Keeps provider credentials server-side.
+- Uses bounded request budgets and sanitized error responses.
+- Rejects unsupported evidence and incomplete extraction attempts.
+
+### Deployment safeguards
+
+- Explicit CORS origin allowlists.
+- No wildcard CORS origins.
+- Restricted private endpoint registration.
+- Disabled API access logging in the documented deployment.
+- Security response headers.
+- No AI credentials required in the public frontend bundle.
+
+Private investigation mode is intended for controlled local use. Additional authentication, rate limiting, and infrastructure safeguards are required before exposing it to untrusted users.
+
+### Evidence integrity
+
+| Execution mode | Evidence source | Fresh AI analysis |
+| :--- | :--- | :---: |
+| Public demonstration | Saved fictional evidence | No |
+| Deterministic benchmark | Supplied regression evidence | No |
+| Simulated intervention | Counterfactual evidence state | No |
+| Historical replay | Immutable saved verification record | No |
+| Private live investigation | Fresh OCR and Gemini extraction | Yes |
+| Fresh verification | Independently reprocessed modified content | Yes |
+
+The historical Phase 4 Gemini replay concerns a caption edit on post `p3` with cost 3. It is separate from the current public Mira two-blur plan with cost 2.
+
+Historical verification is never transferred to a newly simulated intervention.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Frontend | React, TypeScript |
+| Frontend tooling | Vite, pnpm |
+| Backend | Python, FastAPI |
+| Data validation | Pydantic |
+| Multimodal AI | Google Gemini 3.1 Flash-Lite |
+| Experimental provider | Groq Vision |
+| Optical character recognition | Tesseract 5 |
+| Image processing | Pillow |
+| Reasoning | Custom deterministic inference engine |
+| Optimization | Exact subset enumeration and greedy approximation |
+| Shared contracts | JSON Schema, TypeScript |
+| Backend testing | pytest, Ruff |
+| Frontend testing | Vitest, Playwright |
+| Frontend deployment | Vercel |
+| Backend deployment | Render |
+
+---
+
+## 📁 Repository Structure
+
+```text
+Unshwn/
+├── apps/
+│   ├── api/                  # FastAPI backend
+│   │   ├── app/              # Application logic
+│   │   ├── scripts/          # Evaluation and asset utilities
+│   │   └── tests/            # Backend test suite
+│   │
+│   └── web/                  # React + TypeScript frontend
+│       ├── src/              # Application components
+│       ├── public/           # Bundled fictional demo assets
+│       └── vercel.json       # Frontend deployment configuration
+│
+├── packages/
+│   └── contracts/            # Shared schemas and types
+│
+├── fixtures/                 # Fictional evaluation datasets
+│   ├── eval-live-v2/
+│   └── eval-live-v3/
+│
+├── artifacts/
+│   └── evaluation/          # Published evaluation reports
+│
+├── render.yaml               # Backend deployment configuration
+├── .env.example              # Environment configuration template
+└── README.md
+```
+
+---
+
+## 🚀 Getting Started
+
+The public demonstration can be run locally without Gemini, Groq, or Tesseract.
+
+### Prerequisites
+
+- Git
+- Node.js with Corepack
+- Python 3.11 or later
+- pnpm through Corepack
+
+Tested with Node.js `22.17.0` and Python `3.12.14`.
+
+The following instructions use Windows PowerShell.
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/Tuxhar01/Unshwn.git
+cd Unshwn
+```
+
+### 2. Install dependencies
 
 ```powershell
 corepack.cmd pnpm install --frozen-lockfile
+
 python -m venv .\apps\api\.venv
+
 .\apps\api\.venv\Scripts\python.exe -m pip install -e ".\apps\api[dev]"
 ```
 
-If `python` is unavailable, replace it in the setup command with `& 'C:\path\to\python.exe'`. The remaining commands use the local environment directly.
-
-## Run
-
-Start the web app at <http://localhost:5173> in one PowerShell window. Vite proxies `/health`, `/recompute` and `/fix` to `VITE_DEV_API_TARGET` (default `http://127.0.0.1:8000`).
-
-```powershell
-corepack.cmd pnpm --filter @unshwn/web dev
-```
-
-Start the API in a second window. [GET /health](http://127.0.0.1:8000/health) returns HTTP 200 with `{"status":"ok"}`. For cross-origin deployments, set `UNSHWN_CORS_ORIGINS` to explicit comma-separated origins (wildcards are rejected).
+### 3. Start the backend
 
 ```powershell
 .\apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
 ```
 
-## Public demo assets
+Backend:
 
-The approved `mira` fictional assets and pinned historical Gemini Phase 4 replay (`a4676913225817d5`) are bundled under `apps/web/public/demo/mira/` so a clean checkout does not require the untracked `artifacts/` directory. Validate the bundled hashes offline with:
+```text
+http://127.0.0.1:8000
+```
+
+Health check:
+
+```text
+http://127.0.0.1:8000/health
+```
+
+### 4. Start the frontend
+
+Open another PowerShell terminal from the repository root.
+
+```powershell
+corepack.cmd pnpm --filter @unshwn/web dev
+```
+
+Open:
+
+```text
+http://localhost:5173
+```
+
+Vite proxies supported API requests to the local backend.
+
+---
+
+## 🤖 Private AI Investigation
+
+Live AI extraction and fresh verification are disabled by default.
+
+To enable controlled local investigations, install Tesseract 5 and configure a valid server-side Gemini API key.
+
+### Requirements
+
+- Tesseract 5 with English language data.
+- Gemini API credentials.
+- Explicit live-mode opt-in.
+- Authorized, nonsensitive fictional test inputs for the documented evaluation commands.
+
+### Configure environment variables
+
+Copy the environment template into the ignored API environment file.
+
+```powershell
+Copy-Item .env.example apps/api/.env
+```
+
+Configure privately:
+
+```env
+GEMINI_API_KEY=your_api_key
+GEMINI_MODEL=gemini-3.1-flash-lite
+
+UNSHWN_ENABLE_LIVE_GEMINI=0
+UNSHWN_ENABLE_LIVE_GROQ=0
+```
+
+Never commit real API credentials.
+
+If Tesseract is not detected automatically:
+
+```powershell
+$env:TESSERACT_CMD = 'C:\Program Files\Tesseract-OCR\tesseract.exe'
+```
+
+### Start the private API
+
+```powershell
+$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
+
+.\apps\api\.venv\Scripts\python.exe -c "import uvicorn; from app.main import create_app; uvicorn.run(create_app(private=True), host='127.0.0.1', port=8000, access_log=False)"
+```
+
+Start the frontend normally in another terminal.
+
+After stopping the private API, disable live mode:
+
+```powershell
+$env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
+```
+
+### API surface
+
+| Endpoint | Method | Availability |
+| :--- | :---: | :--- |
+| `/health` | GET | Public |
+| `/recompute` | POST | Public |
+| `/fix` | POST | Public |
+| `/live-status` | GET | Private |
+| `/live-analyze` | POST | Private |
+| `/investigate/status` | GET | Private |
+| `/investigate` | POST | Private |
+| `/investigate/verify` | POST | Private |
+| `/redact` | POST | Private |
+
+Private endpoints return HTTP 404 in public mode.
+
+> [!WARNING]
+> Live provider requests may incur charges and transmit cleaned images, captions, and OCR information to the selected AI provider. Review the provider's terms and privacy policies before enabling live analysis.
+
+---
+
+## 🧪 Testing and Reproducibility
+
+### Backend checks
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m ruff check apps/api
+
+.\apps\api\.venv\Scripts\python.exe -m pytest -q apps/api/tests
+```
+
+### Frontend checks
+
+```powershell
+corepack.cmd pnpm --filter @unshwn/web typecheck
+
+corepack.cmd pnpm --filter @unshwn/web lint
+
+corepack.cmd pnpm --filter @unshwn/web test
+
+corepack.cmd pnpm --filter @unshwn/web build
+```
+
+### Shared contract validation
+
+```powershell
+corepack.cmd pnpm contracts:check
+```
+
+To regenerate shared contracts after modifying the canonical Pydantic models:
+
+```powershell
+corepack.cmd pnpm contracts:generate
+```
+
+### Deterministic benchmark
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m app.benchmark
+```
+
+The benchmark runs without provider credentials or live AI requests.
+
+Results are exported to:
+
+```text
+artifacts/evaluation/benchmark.json
+artifacts/evaluation/benchmark.md
+```
+
+### Bundled asset integrity
 
 ```powershell
 .\apps\api\.venv\Scripts\python.exe apps/api/scripts/export_demo_assets.py --check
 ```
 
-To re-export from the local verified Phase 4 artifact (fails closed on missing or corrupted records):
+### Live evaluation runner
+
+A dedicated runner is available at:
+
+[`apps/api/scripts/run_live_eval.py`](apps/api/scripts/run_live_eval.py)
+
+It supports offline planning, dataset integrity checks, explicit live opt-in, and bounded provider request budgets.
+
+Inspect its available options before executing:
 
 ```powershell
-.\apps\api\.venv\Scripts\python.exe apps/api/scripts/export_demo_assets.py
+.\apps\api\.venv\Scripts\python.exe apps/api/scripts/run_live_eval.py --help
 ```
 
-The historical Gemini verification checked a `caption_edit` on `p3` (cost 3) from an earlier extraction run and predates per-request trace recording (`model` and `request_trace` are absent). The current `/fix` optimizer produces a simulated two-blur plan on `p1` and `p2` (cost 2). The frontend must keep historical replay strictly separate from simulated interventions and never mark a simulated plan verified.
+### Published evaluation artifacts
 
-Live extraction remains constrained by provider availability and validation failures (`batch-evaluation-v1` completed 3/12 pipeline and 4/12 single-prompt attempts before `ValidationIssue` diagnostics were added; legacy per-post runs saw HTTP 503/504 and transport timeouts). `per-post` remains the default mode; `batch` stays experimental.
+| Artifact | Description |
+| :--- | :--- |
+| [Deterministic benchmark](artifacts/evaluation/benchmark.md) | Supplied-evidence regression results |
+| [Benchmark JSON](artifacts/evaluation/benchmark.json) | Machine-readable benchmark data |
+| [Live evaluation summary](artifacts/evaluation/live-evaluation-summary.md) | Live extraction results and limitations |
+| [Live evaluation v2](artifacts/evaluation/eval-live-v2-report.json) | Earlier held-out evaluation |
+| [Live evaluation v3](artifacts/evaluation/eval-live-v3-report.json) | Latest held-out evaluation |
 
-## Offline reasoning benchmark
+Failed and incomplete experiments are preserved alongside successful results.
 
-Run the 15 fictional cases from the repository root. This requires only the API environment. It makes no provider calls and reads no images.
+---
 
-```powershell
-.\apps\api\.venv\Scripts\python.exe -m app.benchmark
-.\apps\api\.venv\Scripts\python.exe -m pytest -q apps/api/tests/test_benchmark.py apps/api/tests/test_eval_cases.py apps/api/tests/test_reasoning.py apps/api/tests/test_reasoning_api.py apps/api/tests/test_solver.py
+## ☁️ Deployment
+
+Unshwn's public demonstration is deployed using Vercel and Render.
+
+| Service | URL |
+| :--- | :--- |
+| Frontend | [unshwn.vercel.app](https://unshwn.vercel.app/) |
+| Investigation workspace | [Open workspace](https://unshwn.vercel.app/workspace) |
+| Backend health | [API health endpoint](https://unshwn-api.onrender.com/health) |
+
+### Frontend — Vercel
+
+| Configuration | Value |
+| :--- | :--- |
+| Root directory | `apps/web` |
+| Build command | `pnpm build` |
+| Output directory | `dist` |
+
+Environment variable:
+
+```env
+VITE_API_BASE_URL=https://unshwn-api.onrender.com
 ```
 
-The runner writes `benchmark.json` and `benchmark.md` to `artifacts/evaluation/`. Use `--output-dir PATH` to keep another run. JSON includes input and label fingerprints, per-case counts and timings. Each case uses its analysis date or 2026-12-21. Timing covers validation and deterministic recomputation, including ordered prefixes. File I/O and scoring are excluded. Timings vary between runs.
+SPA routing and security headers are configured in [`apps/web/vercel.json`](apps/web/vercel.json).
 
-The runner reads `fixtures/eval-labels.json` after processing the evidence in `fixtures/eval-cases.json`. Each prediction matches at most one label by case, category and normalized subject. The overall scores pool finding counts across completed cases. Evidence coverage is the fraction of reported findings with at least one complete support path to caption spans or image regions. Zero denominators appear as `null` in JSON and `undefined` in Markdown. Incomplete attempts retain their timing and are reported separately with the number of excluded labels. Exit codes are 0 for a completed benchmark, 1 for incomplete attempts and 2 for invalid input or export failure.
+### Backend — Render
 
-### Saved single-prompt predictions
+Deployment configuration is provided in [`render.yaml`](render.yaml).
 
-To score a future baseline offline, add `--baseline PATH` to the benchmark command. Use only the same ordered fictional posts and analysis dates under the same evaluation conditions. Keep case IDs, clues, contextual annotations and labels out of the prompt. The JSON file must contain matching `dataset_version` and `posts_sha256` values from the report and a `runs` array with one record per case. Each record requires `case_id`, `status` (`complete`, `incomplete`, `provider_failure` or `error`), measured `latency_ms` and an `inferences` array of objects with `category` and `subject`. Use `self` for the author. Retain failed attempts.
+| Configuration | Value |
+| :--- | :--- |
+| Root directory | `apps/api` |
+| Build command | `pip install .` |
+| Health check | `/health` |
 
-Saved predictions receive their own scores. They provide no source paths for evidence coverage. An end-to-end comparison still requires independent extraction and full pipeline runs on the same posts. These fixtures contain placeholder image references.
+Start command:
 
-## Experimental batch extraction
-
-Use `--mode batch` with extraction, evaluation or fresh verification. The default `--mode per-post` remains available. From the repository root, these PowerShell commands use local OCR and either a mock provider or an offline request estimate.
-
-```powershell
-$py = '.\apps\api\.venv\Scripts\python.exe'
-& $py -m app.extraction --confirm-fictional --mode batch --diagnose p1 p2 p3 p4 p5
-& $py -m app.verification --confirm-fictional --mode batch
-& $py -m app.evaluation --provider gemini --mode batch --confirm-fictional --run-id batch-preflight
-& $py -m app.evaluation --provider groq --mode batch --confirm-fictional --run-id groq-batch-check --cases eval-hr-1 eval-ha-2 eval-neg-past-travel
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log
 ```
 
-Each batch sends all selected posts in order with cleaned images and fresh OCR. The extractor returns one entry per post ID, including empty results. Quotes, OCR boxes and contextual references must resolve within that post. Contextual facts require an exact caption quote and local clue indices. A failed post invalidates the whole attempt. One validation or timeout retry can resend the complete group within the 44-second pass budget. The pipeline keeps inference and edits local. No fallback, automatic splitting or truncation is available in batch mode.
+Public environment configuration:
 
-For 15 Gemini cases, plan for 15 extraction requests and 15 independent baseline requests, up to 45 total with retries. Groq supports at most three images in one request. Oversized selections fail preflight. The local inline payload check reserves space for the request envelope. Both providers retain the 4,096-token output cap. Use a fresh run ID when changing mode. Batch requests have a null post ID in the request trace. A two-pass batch verification uses two extraction requests, up to four with retries.
-
-## Paired vision evaluation
-
-The private CLI reuses all 15 fictional cases in a separate multimodal variant. The [input manifest](fixtures/eval-media/posts.json) contains 36 posts. Thirteen first-post clues moved from captions to synthetic text cards. Four text-free landscapes fill the other image slots. The [source overrides](fixtures/eval-media-labels.json) apply only during scoring. The original offline benchmark stays separate.
-
-Use the API development environment with English Tesseract. Read the private provider instructions below before opting in. Only eligible adults may confirm these fictional inputs. Never substitute personal data. The live CLI checks the entire approved manifest and PNGs, performs local OCR and prints the request budget before sending anything. The default plan reads no credentials and makes no provider requests.
-
-```powershell
-$py = '.\apps\api\.venv\Scripts\python.exe'
-$pilot = @('--confirm-fictional', '--run-id', 'pilot', '--cases', 'eval-ir-1', 'eval-cs-1', 'eval-neg-unrelated')
-& $py -m app.evaluation @pilot
+```env
+UNSHWN_ENABLE_LIVE_GEMINI=0
+UNSHWN_ENABLE_LIVE_GROQ=0
+UNSHWN_CORS_ORIGINS=https://unshwn.vercel.app
 ```
 
-The default per-post pilot uses six extraction requests and three single-prompt requests. Allow up to 15 requests with retries. With Gemini, omitting `--cases` selects the full dataset with 51 expected requests and an upper bound of 87. The pipeline permits one validation or timeout retry per post within its batch deadline. The baseline has one request per case and no retries. SDK retries and automatic continuation are disabled for both.
+No Gemini or Groq credentials are required for the public deployment.
 
-Both methods are pinned to one provider and model for the entire run, including retries and resumes. Gemini is the default. Use a separate run ID for Groq. Both providers must use the same cases for a fair comparison. Groq rejects any selection containing the four-image `eval-ir-2` before sending anything because the baseline must fit one request. The following Groq plan runs offline.
+> [!NOTE]
+> The backend uses free-tier hosting. Initial requests may experience additional latency when the service is waking from inactivity.
 
-```powershell
-& $py -m app.evaluation --provider groq --confirm-fictional --run-id groq-check --cases eval-ir-1 eval-cs-1 eval-neg-unrelated
-```
+---
 
-For an authorized Groq run, configure Groq as described below, set `$env:UNSHWN_ENABLE_LIVE_GROQ = '1'` in the process and append `--live --max-requests 15` to that plan. Reset the flag to `'0'` when finished. Include `--provider groq` on resume. The JSON checkpoint records the provider and model in `provenance` and every `attempts[].request_trace` entry. The one-based request numbers in `provider_errors` refer to this ordered list. A multi-post baseline has a null post ID.
+## ⚠️ Limitations
 
-Only when ready to incur usage, run the following after a successful plan. Set `GEMINI_API_KEY` privately in the ignored `apps/api/.env` and use `GEMINI_MODEL=gemini-3.1-flash-lite`. The explicit process opt-in, live switch and sufficient per-invocation budget are all required.
+Unshwn is a research-oriented hackathon prototype, not a comprehensive privacy protection service.
 
-```powershell
-$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
-try {
-    & $py -m app.evaluation @pilot --live --max-requests 15
-} finally {
-    $env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
-}
-```
+Current limitations include:
 
-Use `& $py -m app.evaluation @pilot --resume` to estimate remaining requests. Add `--resume` to the live command to retry incomplete methods and skip completed ones. Use a single process per run ID. A different selection, model, implementation, prompt, input, OCR or label digest requires a new run ID. The CLI checkpoints after each method in `artifacts/evaluation/live/pilot/results.json` and `results.md`. A hard process stop can lose the current method and resuming can repeat its requests. Exit codes are 0 for successful planning or completion, 1 for outstanding work and 2 for configuration or input errors.
+- Live multimodal extraction remains inconsistent across complex contextual scenarios.
+- Residential location and campus schedule extraction require further reliability improvements.
+- The inference engine currently covers five predefined privacy risk categories.
+- Strict validation may produce incomplete results when evidence cannot be established.
+- Larger intervention candidate sets use an approximate optimizer.
+- Provider availability, request quotas, and network latency affect live investigations.
+- The evaluation datasets are small and fictional.
+- The public demonstration does not support personal uploads or fresh AI extraction.
 
-Both methods use the same cleaned images, neutral post IDs, captions, OCR, analysis date, model and generation settings. The pipeline validates single-post extractions and recomputes findings with the existing rules. The baseline independently predicts all clues and findings in one prompt. Local validation checks its citations without substituting rule outputs. Only an unambiguous self-introduction in the supplied captions can link a named subject to `self`.
+A result of **no rules triggered** means that none of the implemented rules produced a finding for the available validated evidence.
 
-For new runs, compare `attempts[].diagnostics.expected` and `predicted` in the JSON checkpoint. A null prediction means the method did not complete. Each clue includes its post, source, type, normalized length and case-specific value fingerprint. Caption spans are half-open Unicode offsets. Image boxes come from validated OCR. Compare fingerprints within a case and inspect the pinned fixture at the recorded location. Named subjects are pseudonymized. The baseline records when an explicit introduction resolved the subject. `provider_errors` retains sanitized request categories and status codes, including recovered retries. Raw responses, captions, credentials and provider messages are excluded. Older checkpoints lack these diagnostics and require a new run ID for new measurements.
+It does not mean that a profile is completely safe.
 
-Clue matches require the same post, source, type and normalized value, counting repeated occurrences separately. Findings match by category and normalized subject within a case. Accuracy is the fraction of complete cases with exactly the expected findings, including controls. Coverage measures traceable findings. A baseline citation must locate both required clue types in validated sources. Scores use each method's completed cases, so check the denominators before comparing. Timings cover preprocessing through prediction validation and include earlier failed attempts. Failure rates use failed method attempts over attempts and provider failures over request attempts. Undefined rates appear as `null` or `undefined`. No fresh edit verification is performed.
+Similarly, successful verification concerns the targeted finding and does not guarantee that blurred information is irrecoverable.
 
-## Phase 4 end-to-end proof
+---
 
-Use the local Tesseract setup below. From the repository root, run both passes with the offline provider and inspect the exported images. The negative control applies only the first action and should exit with code 1 because another occurrence survives.
+## 🗺️ Roadmap
 
-```powershell
-.\apps\api\.venv\Scripts\python.exe -m app.verification --confirm-fictional --save
-.\apps\api\.venv\Scripts\python.exe -m app.verification --confirm-fictional --first-action-only
-```
+### Near-term priorities
 
-Each run checks the original fingerprint, extracts the complete batch, computes a plan and applies compatible actions to copies. Padded blur masks use upright original coordinates before the retained crop. Caption cuts run from right to left in Unicode code points. The service reconstructs the derivative from the approved originals and checks the action version before a second independent extraction. Only post ID, cleaned pixels, caption and newly computed OCR go to the provider. Fresh full-image and region OCR, remaining support paths and normalized subject and finding comparisons can block verification. Missing posts, failed reads or lost unrelated evidence leave the check incomplete.
+- [ ] Improve contextual evidence extraction reliability.
+- [ ] Expand held-out multimodal evaluation datasets.
+- [ ] Strengthen subject attribution and ownership resolution.
+- [ ] Improve intervention verification consistency.
+- [ ] Expand the privacy inference rule library.
 
-The CLI reports provider, timing, attempts, safe issue codes, affected posts, OCR status, exposure and removed, remaining and new finding IDs. Exit code 0 means the targeted check passed, 1 means failed or incomplete, and 2 means a configuration, input or export error. An `offline_mock_passed` result uses real Pillow and Tesseract with the mock extractor. Only a successful two-pass Gemini run reports `live_verified`. This checks the targeted finding only. A blur does not guarantee that text is irrecoverable.
+### Future direction
 
-With `--save`, a successful run writes metadata-free PNGs to `artifacts/phase4/<provider>/<receipt-prefix>/before/` and `after/` by post ID. The adjacent `record.json` contains validated fictional evidence, findings, edits, provider and verification provenance. Git ignores the exports. To replay, pin the CLI receipt and input, edit and output versions in trusted server configuration. Pass those to `app.verification.artifacts.replay(directory, receipt=..., expected=SavedRun(...))`. A changed selection, record or image invalidates replay. Saved checks retain the provider label and are never fresh runs.
+- [ ] Privacy-preserving local AI processing.
+- [ ] Browser extension for pre-publication privacy analysis.
+- [ ] Longitudinal digital footprint monitoring.
+- [ ] Broader evaluation across diverse authorized scenarios.
+- [ ] Additional intervention strategies and user-defined cost preferences.
 
-### Controlled live proof
+The long-term objective is to make privacy awareness proactive rather than reactive.
 
-Follow the Gemini eligibility and private key setup below. Use only the approved synthetic fixture. In per-post mode, expect ten provider requests for two complete five-post passes. Each post can use one shared validation or timeout retry, for at most twenty requests total. Each pass has its own 44-second budget. Local region checks do not call Gemini. The command never substitutes mock results on failure.
+---
 
-```powershell
-$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
-try {
-    .\apps\api\.venv\Scripts\python.exe -m app.verification --confirm-fictional --live --save
-} finally {
-    $env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
-}
-```
+## 🏆 ForgeHacks 2026
 
-### Private image export
+| Detail | Information |
+| :--- | :--- |
+| Project | Unshwn v1.2 |
+| Hackathon | ForgeHacks 2026 |
+| Track | AI + Cybersecurity |
+| Development | Solo |
+| Status | Working prototype with deployed public demonstration |
 
-Only `create_app(private=True)` registers `POST /redact`. Send the exact bundled image bytes in the body with `confirm_fictional=true`, the approved `post_id`, `kind=blur` or `kind=crop` and normalized `x`, `y`, `width`, `height` query parameters. A crop specifies the rectangle to retain. The endpoint returns a flattened PNG with caching disabled. It cannot submit a derivative for verification. The local proof regenerates edits itself.
+I built Unshwn to explore a different approach to digital privacy: one that combines multimodal AI with evidence-grounded, explainable security reasoning.
 
-## Phase 3 offline demonstration
+The project reflects my belief that AI systems should not only produce useful answers but also demonstrate why those answers are supported, where uncertainty remains, and whether proposed solutions actually address the original problem.
 
-Run the five-post proof from saved evidence without credentials, OCR or model requests.
+---
 
-```powershell
-.\apps\api\.venv\Scripts\python.exe -m app.inference
-```
+## 👤 Developer
 
-With the API running, request a baseline, inspect a simulation and obtain a plan.
+Designed and developed independently for ForgeHacks 2026.
 
-```powershell
-$api = 'http://127.0.0.1:8000'
-$body = @{ fixture_id = 'mira' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "$api/recompute" -ContentType 'application/json' -Body $body
-$selection = @{ fixture_id = 'mira'; excluded_post_ids = @('p1') } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "$api/recompute" -ContentType 'application/json' -Body $selection
-Invoke-RestMethod -Method Post -Uri "$api/fix" -ContentType 'application/json' -Body $body
-```
+[![GitHub](https://img.shields.io/badge/GitHub-Tuxhar01-181717?style=for-the-badge&logo=github)](https://github.com/Tuxhar01)
 
-Each request starts from the bundled fixture. The supported selection fields are `excluded_post_ids`, `dismissed_clue_ids`, `removed_occurrence_ids` and `ordered_post_ids`. Omit a selection to restore it. A custom order must list every post exactly once, including excluded posts. The service evaluates prefixes after exclusions. Each finding has alternative clue sets and traceable occurrence paths, including contextual dependencies. Only active posts can supply a self-introduction.
+---
 
-The default app accepts only the `mira` fixture and IDs. For private local tests, `create_app(private=True, as_of=...)` also accepts `PrivateRecomputeInput` from the validated fictional pipeline. Use `Scenario.from_extraction(batch, report, as_of=...)` to retain original subject labels and detect incomplete runs. The analysis date defaults to the current UTC day in the API. Travel timing supports ISO dates, inclusive `YYYY-MM-DD/YYYY-MM-DD` ranges and explicit relative context. Missing required facts produce questions.
+<div align="center">
 
-The solver targets severity 4–5. It enumerates compatible subsets through 15 candidate actions, then uses a deterministic greedy approximation for larger sets. Blur boxes cover grounded regions. Crop boxes describe the retained rectangle after an edge cut. Caption spans use original Unicode offsets. The solver reruns the rules after simulated removal and reports unresolved targets. No pixels or captions are edited and `verified` stays false.
+## ◈ UNSHWN
 
-## Extract the fictional example
+**See the connections. Understand the exposure. Protect what matters.**
 
-Use [Tesseract 5](https://tesseract-ocr.github.io/tessdoc/Installation.html) with English language data and TSV support. The adapter checks `TESSERACT_CMD`, PATH, the virtual environment's `tesseract` folder and the default Windows installation directory. If needed, set the full path in this PowerShell session.
+*People should not have to choose between sharing their lives and protecting their privacy.*
 
-```powershell
-$env:TESSERACT_CMD = 'C:\Program Files\Tesseract-OCR\tesseract.exe'
-& $env:TESSERACT_CMD --list-langs
-```
+[🌐 Explore Unshwn](https://unshwn.vercel.app/) · [💻 Source Code](https://github.com/Tuxhar01/Unshwn) · [📊 Evaluation](artifacts/evaluation/live-evaluation-summary.md)
 
-The command below uses Pillow and real local OCR with a deterministic mock provider. It reads only the [input manifest](fixtures/first-proof/posts.json) and its five synthetic images. The [hand-authored labels](fixtures/first-proof.json) are separate. Only adult operators should confirm the examples are fictional and authorized. Never substitute personal media.
+**Hidden in plain sight.**
 
-```powershell
-.\apps\api\.venv\Scripts\python.exe -m app.extraction --confirm-fictional
-```
-
-Images stay in memory. Limits are 5,000,000 bytes, 16 million pixels and 8,192 pixels per edge. The service normalizes orientation, records only GPS presence, and strips metadata. Caption offsets count Unicode code points. Image text requires matching OCR words with confidence at least 60 and at least 50% intersection over union with the proposed box. The returned region comes from OCR. Model-only landmark and vehicle observations stay separate from confirmed evidence.
-
-JSON output reports each post's duration, upright dimensions, OCR status and occurrence provenance. Empty OCR still requires a provider response. Missing OCR, wholly low-confidence OCR, invalid images, unresolved provider or validation errors and exhausted batch budgets produce an incomplete run, exit code 1 and no merged evidence. Successful posts remain inspectable. The mock recognizes the example's email and birthday phrases. It does not run inference or scoring.
-
-Per-post results preserve exact quotes and original subject labels. Merged evidence uses the same occurrence IDs and narrows caption birth dates to their original date tokens. Normalized dates use `YYYY-MM-DD`. Ambiguous numeric dates, invalid calendar dates and multi-date quotes fail validation. Matching contacts alone cannot establish identity. An unambiguous first-person introduction and explicit ownership support resolving a named contact or birth date to `self`. Generic organization labels and facts relying on them remain tentative in the post report.
-
-### Optional private Gemini run
-
-Review the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [available regions](https://ai.google.dev/gemini-api/docs/available-regions) first. Only eligible adult developers may use this mode. Each request sends one cleaned image, its post ID, caption and OCR words with boxes to Google. Use only nonsensitive fictional data. Requests may incur charges.
-
-Gemini returns one observation per occurrence and links facts by zero-based index. Python assigns IDs, derives values from exact quotes and computes half-open caption spans. Absent and ambiguous quotes fail validation. The application checks every result against the canonical contracts and original sources. Empty OCR does not prevent caption extraction.
-
-SDK retries and automatic continuation are disabled. The 44-second extraction budget includes preprocessing and OCR and reserves one second for cleanup. Each post gets at most one retry for invalid output, a transport timeout, HTTP 408 or HTTP 504. Both attempts target 15 seconds. When less time is available, the timeout rounds down to whole seconds after the cleanup reserve. With less than 11 seconds remaining, extraction skips the request and reports the post as incomplete. HTTP 400 errors, including short deadline rejections, are never retried. Quota exhaustion stops further requests. SDK and subprocess overhead can extend wall-clock time beyond a timeout.
-
-The default [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) supports images and structured JSON. Google lists [free-tier pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite). Check your project's [active limits](https://aistudio.google.com/rate-limit) before running.
-
-If `apps/api/.env` is missing, copy [.env.example](.env.example) there. Set `GEMINI_API_KEY` privately in that ignored file, keep `GEMINI_MODEL=gemini-3.1-flash-lite`, and leave `UNSHWN_ENABLE_LIVE_GEMINI=0` until ready. Only the live CLI reads this file. Process variables take precedence. The command checks the entire five-post manifest and image bytes against the approved fingerprint before loading credentials. Changed or missing inputs block the whole run. Ground-truth labels are outside the input directory.
-
-```powershell
-$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
-try {
-    .\apps\api\.venv\Scripts\python.exe -m app.extraction --confirm-fictional --live
-} finally {
-    $env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
-}
-```
-
-The CLI requires both the live switch and the environment opt-in. Tests replace the Gemini transport and never need a key. The real OCR test skips when Tesseract is unavailable.
-
-### Optional Groq vision
-
-Set `GROQ_API_KEY` privately in the ignored `apps/api/.env` and keep `GROQ_MODEL=qwen/qwen3.8-27b`. Leave `UNSHWN_ENABLE_LIVE_GROQ=0` until ready. The existing API development dependencies include the HTTP client. Only the approved fictional fixtures may be sent. Groq receives the same cleaned PNGs, post IDs, captions and OCR with boxes. The two-pass verification command stays on Gemini for live checks.
-
-For private extraction, set `$env:UNSHWN_ENABLE_LIVE_GROQ = '1'` and add one of these options to the live extraction command above. Reset the flag after use.
-
-- `--provider groq` selects Groq alone. No Gemini key is needed.
-- `--groq-fallback` requires both providers enabled and configured. Gemini gets the first attempt. A transport timeout, transient connection failure or HTTP 408, 429, 500, 502, 503 or 504 can use the sole retry slot for Groq within the same batch deadline. A Gemini rate limit moves later posts in that batch to Groq. Authentication, permission, invalid request and evidence failures never trigger a switch. An invalid extraction can only retry with the same provider. The report labels mixed runs and lists the provider and model for each post attempt in `request_trace`.
-
-Groq lists [Qwen 3.8 27B](https://console.groq.com/docs/model/qwen/qwen3.8-27b) in preview with [strict JSON Schema support](https://console.groq.com/docs/structured-outputs). For caption clues the wire format requires an explicit null box. Local schema and evidence checks still apply. [Vision limits](https://console.groq.com/docs/vision) are three images per request, 2,048 input tokens per image and a 20 MB request limit. The documented [free organization limits](https://console.groq.com/docs/rate-limits) are 10 requests/minute, 100 requests/day, 8,000 tokens/minute and 200,000 tokens/day. Check the organization's actual limits. Image tokens alone can exhaust the minute budget during the pilot. The runner stops on quota exhaustion and supports resume.
-
-Groq [retains usage metadata](https://console.groq.com/docs/your-data). Ordinary inference content is not retained by default. Reliability or abuse logs may retain it for up to 30 days, longer if legally required. Eligible organizations can enable zero data retention in Data Controls. [Section 4.2 of the services agreement](https://console.groq.com/docs/legal/services-agreement) requires customer permission or instruction for training or fine-tuning on inputs or outputs.
-
-### Diagnose selected posts
-
-Use the same opt-in for a controlled retry. This command checks the full five-post fingerprint before selecting posts. The diagnostic report includes only post IDs, status, timing, clue counts and sanitized attempt details. It always leaves `evidence` null. A successful subset reports `diagnostic_complete` and cannot complete an earlier run.
-
-```powershell
-$env:UNSHWN_ENABLE_LIVE_GEMINI = '1'
-try {
-    .\apps\api\.venv\Scripts\python.exe -m app.extraction --confirm-fictional --live --diagnose p2 p3 p4
-} finally {
-    $env:UNSHWN_ENABLE_LIVE_GEMINI = '0'
-}
-```
-
-Each `issues` entry gives the attempt, category, safe field path, reason and retry decision. A post can succeed on attempt two while retaining the first issue. A skipped post has zero attempts. Omitting `--live` explicitly runs the offline mock.
-
-## Shared contracts
-
-Edit the Pydantic models in `apps/api/app/contracts`. With both setup steps complete, regenerate the JSON Schema and TypeScript together from the repository root.
-
-```powershell
-corepack.cmd pnpm contracts:generate
-corepack.cmd pnpm contracts:check
-```
-
-Keep the generated `packages/contracts/schema.json` and `packages/contracts/index.ts` together. The read-only check compares two independent exports and checks both files byte for byte. Use type-only imports such as `import type { Analysis } from '@unshwn/contracts'` in the web app.
-
-Pydantic validates cross-object references and state transitions. The public input accepts only fixture and selection IDs. Resolve them with `PublicDemoInput.validate_against(fixtures)`. Bind each untrusted extraction to the original post with `ExtractionResult.validate_against(post)` to check quoted text. Only server results carry verdicts. Saved verification requires matching input, edit and output versions.
-
-Caption spans use half-open Unicode code-point offsets. In JavaScript, slice `[...caption]` to count emoji the same way as Python.
-
-## Checks
-
-```powershell
-corepack.cmd pnpm contracts:check
-corepack.cmd pnpm --filter @unshwn/web build
-corepack.cmd pnpm --filter @unshwn/web typecheck
-corepack.cmd pnpm --filter @unshwn/web lint
-corepack.cmd pnpm --filter @unshwn/web test
-.\apps\api\.venv\Scripts\python.exe -m ruff check apps/api
-.\apps\api\.venv\Scripts\python.exe -m pytest -q apps/api/tests
-```
+</div>
