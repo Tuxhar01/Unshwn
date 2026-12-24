@@ -8,10 +8,40 @@ export interface DemoPostAsset {
   sha256: string
 }
 
+export type DemoFixtureId = 'mira' | 'tara' | 'arjun'
+
+export interface DemoScenarioMeta {
+  id: DemoFixtureId
+  label: string
+  subtitle: string
+  hasHistoricalReplay: boolean
+}
+
+export const DEMO_SCENARIOS: readonly DemoScenarioMeta[] = [
+  {
+    id: 'mira',
+    label: 'Mira',
+    subtitle: 'Identity / impersonation',
+    hasHistoricalReplay: true,
+  },
+  {
+    id: 'tara',
+    label: 'Tara',
+    subtitle: 'Home routine exposure',
+    hasHistoricalReplay: false,
+  },
+  {
+    id: 'arjun',
+    label: 'Arjun',
+    subtitle: 'Negative control',
+    hasHistoricalReplay: false,
+  },
+] as const
+
 export interface DemoManifest {
-  fixture_id: 'mira'
+  fixture_id: DemoFixtureId
   posts: DemoPostAsset[]
-  verification_url: string
+  verification_url: string | null
 }
 
 export interface HistoricalVerificationBundle {

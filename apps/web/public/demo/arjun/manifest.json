@@ -1,0 +1,34 @@
+{
+  "fixture_id": "arjun",
+  "posts": [
+    {
+      "image_ref": "campus.png",
+      "order": 1,
+      "post_id": "a1",
+      "sha256": "9a864b07d560590fe2d09245c02479dc411d000be82273cf59b3a8ad23ff55e0",
+      "url": "/demo/arjun/posts/campus.png"
+    },
+    {
+      "image_ref": "notebook.png",
+      "order": 2,
+      "post_id": "a2",
+      "sha256": "ce88924caf9eda5e59dd0c51d96ce5a6e6ca1627f1d052ceeb29e8a4a8b6b926",
+      "url": "/demo/arjun/posts/notebook.png"
+    },
+    {
+      "image_ref": "postcard.png",
+      "order": 3,
+      "post_id": "a3",
+      "sha256": "d06b4bed6937aee652d7dbd815adfcd0f90e9318fe0ad17e76a9175d38f148cc",
+      "url": "/demo/arjun/posts/postcard.png"
+    },
+    {
+      "image_ref": "train.png",
+      "order": 4,
+      "post_id": "a4",
+      "sha256": "6226fb35d77cd11657515e9170c63643643c071db96988f36a13b1935df9f8d6",
+      "url": "/demo/arjun/posts/train.png"
+    }
+  ],
+  "verification_url": null
+}

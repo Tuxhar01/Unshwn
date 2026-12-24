@@ -39,6 +39,7 @@ def create_app(
     private: bool = False,
     as_of: date | None = None,
     cors_origins: Sequence[str] | None = None,
+    provider_factory=None,
 ) -> FastAPI:
     api = FastAPI(title="Unshwn")
     origins = _configured_origins(cors_origins)
@@ -52,9 +53,15 @@ def create_app(
         )
     api.get("/health")(health)
     if private:
+        from app.routes.investigation import build_router as build_investigation_router
+        from app.routes.live_analysis import build_router
         from app.routes.redaction import router
 
         api.include_router(router)
+        api.include_router(build_router(as_of=as_of, provider_factory=provider_factory))
+        api.include_router(
+            build_investigation_router(as_of=as_of, provider_factory=provider_factory)
+        )
     input_type = PublicDemoInput | PrivateRecomputeInput if private else PublicDemoInput
 
     @api.exception_handler(RequestValidationError)

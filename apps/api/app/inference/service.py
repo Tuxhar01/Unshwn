@@ -43,6 +43,13 @@ def _support_keys(result: RecomputeResult) -> dict:
     }
 
 
+DEMO_FIXTURES: dict[str, str] = {
+    "mira": "first-proof.json",
+    "tara": "tara.json",
+    "arjun": "arjun.json",
+}
+
+
 class Scenario:
     def __init__(self, data: PrivateRecomputeInput, *, as_of: date):
         self.data = PrivateRecomputeInput.model_validate(data)
@@ -84,9 +91,12 @@ class Scenario:
 
     @classmethod
     def demo(cls, request: PublicDemoInput, *, as_of: date) -> "Scenario":
-        path = Path(__file__).resolve().parents[4] / "fixtures" / "first-proof.json"
-        saved = Analysis.model_validate_json(path.read_bytes())
-        request.validate_against({"mira": saved})
+        fixtures_dir = Path(__file__).resolve().parents[4] / "fixtures"
+        filename = DEMO_FIXTURES.get(request.fixture_id)
+        if filename is None:
+            raise ValueError("unknown saved fixture")
+        saved = Analysis.model_validate_json((fixtures_dir / filename).read_bytes())
+        request.validate_against({request.fixture_id: saved})
         # Use only saved sources, never the fixture's findings or exposure label.
         scenario = cls(
             PrivateRecomputeInput(

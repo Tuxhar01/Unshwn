@@ -6,6 +6,9 @@
 uploads/
 /artifacts/phase4/
 /artifacts/evaluation/live/
+/artifacts/qa/
+/apps/web/test-results/
+/apps/web/playwright-report/
 
 # Web
 node_modules/

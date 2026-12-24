@@ -1,0 +1,122 @@
+{
+  "version": "arjun-demo-v1",
+  "run_status": "complete",
+  "provenance": "saved",
+  "posts": [
+    {
+      "id": "a1",
+      "order": 1,
+      "image_ref": "campus.png",
+      "caption": "First semester at Birchwood Institute. Great library."
+    },
+    {
+      "id": "a2",
+      "order": 2,
+      "image_ref": "notebook.png",
+      "caption": "Tuesday 11:00 seminar at the Oakmere annex."
+    },
+    {
+      "id": "a3",
+      "order": 3,
+      "image_ref": "postcard.png",
+      "caption": "My friend Dev is living in Saltwick now."
+    },
+    {
+      "id": "a4",
+      "order": 4,
+      "image_ref": "train.png",
+      "caption": "Back from my trip 2026-10-12. Nobody was home then, everyone is back now."
+    }
+  ],
+  "clues": [
+    {
+      "id": "arjun-inst",
+      "type": "institution",
+      "normalized_value": "Birchwood Institute",
+      "subject": "self",
+      "time_context": "current",
+      "place_context": "Birchwood Institute",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "a1-o-inst",
+          "post_id": "a1",
+          "source": "caption",
+          "evidence_text": "Birchwood Institute",
+          "legibility": "explicit",
+          "span": { "start": 18, "end": 37 }
+        }
+      ]
+    },
+    {
+      "id": "arjun-routine",
+      "type": "routine_time",
+      "normalized_value": "11:00",
+      "subject": "self",
+      "time_context": "current",
+      "place_context": "Oakmere annex",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "a2-o-routine",
+          "post_id": "a2",
+          "source": "caption",
+          "evidence_text": "11:00",
+          "legibility": "explicit",
+          "span": { "start": 8, "end": 13 }
+        }
+      ]
+    },
+    {
+      "id": "dev-home",
+      "type": "home_area",
+      "normalized_value": "Saltwick",
+      "subject": "Dev",
+      "time_context": "current",
+      "place_context": "Saltwick",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "a3-o-home",
+          "post_id": "a3",
+          "source": "caption",
+          "evidence_text": "Saltwick",
+          "legibility": "explicit",
+          "span": { "start": 27, "end": 35 }
+        }
+      ]
+    },
+    {
+      "id": "arjun-trip",
+      "type": "travel_date",
+      "normalized_value": "2026-10-12",
+      "subject": "self",
+      "time_context": "past",
+      "place_context": "unknown",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "a4-o-trip",
+          "post_id": "a4",
+          "source": "caption",
+          "evidence_text": "2026-10-12",
+          "legibility": "explicit",
+          "span": { "start": 18, "end": 28 }
+        }
+      ]
+    }
+  ],
+  "contextual_evidence": [
+    {
+      "id": "arjun-past-absence",
+      "predicate": "household_absence",
+      "subject": "self",
+      "time_context": "past",
+      "place_context": "unknown",
+      "occurrence_ids": ["a4-o-trip"]
+    }
+  ],
+  "inferences": [],
+  "questions": [],
+  "exposure_level": "no_rules_triggered"
+}

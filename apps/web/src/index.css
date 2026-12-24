@@ -1,1 +1,97 @@
 @import "tailwindcss";
+
+:root {
+  --bg: #100E10;
+  --bg-deep: #0B090B;
+  --surface: #191719;
+  --surface-elevated: #211D1E;
+  --text: #FFF5ED;
+  --text-secondary: #C7BAB5;
+  --text-muted: #A99C98;
+  --copper: #FF845E;
+  --copper-light: #FFAD8E;
+  --copper-deep: #B64D30;
+  --copper-highlight: #FFD3BC;
+  --risk: #FF766F;
+  --positive: #9FCAB1;
+  --warning: #E9B779;
+  --border: rgba(255, 245, 237, 0.10);
+  --border-strong: rgba(255, 245, 237, 0.20);
+  --border-copper: rgba(255, 132, 94, 0.42);
+  --font-display: "Syne", sans-serif;
+  --font-body: "Manrope", sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    overflow-x: clip;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--copper);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+.orbit-grid-bg {
+  background-image: radial-gradient(rgba(255, 245, 237, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.orbit-hero-title {
+  font-size: clamp(3.1rem, 6.2vw, 6.0rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+
+.orbit-section-title {
+  font-size: clamp(2.0rem, 4.1vw, 3.85rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+
+.orbit-copper-text {
+  background: linear-gradient(125deg, var(--copper-highlight) 0%, var(--copper) 45%, var(--copper-deep) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

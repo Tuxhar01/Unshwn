@@ -1,6 +1,13 @@
 # Unshwn
 
-Phase 5A adds public-demo integration infrastructure (Vite dev proxy, optional explicit CORS allowlist, typed frontend API client and state/evidence utilities, and 17 validated static fictional and historical replay assets). The public API runs offline. No public upload or model route is enabled. Phase 5B UI implementation awaits design approval.
+Unshwn v1.2 detects cumulative privacy risks across multiple social media posts, computes minimum-cost interventions, and separates simulated plans from verified re-analysis. The **public deployment** runs strictly offline (`create_app(private=False)`, `UNSHWN_ENABLE_LIVE_GEMINI=0`) using three saved fictional scenarios (`mira`, `tara`, `arjun`), live deterministic reasoning, and an immutable historical Gemini Phase 4 verification replay. Live AI extraction and user uploads are disabled in public mode and return HTTP 404.
+
+## Production Deployment
+
+- **Frontend (Vercel, free tier):** Set Root Directory to `apps/web` (or build from repo root with `pnpm --filter @unshwn/web build` and output `apps/web/dist`). [apps/web/vercel.json](apps/web/vercel.json) configures SPA rewrites for `/workspace` and strict security headers. Set `VITE_API_BASE_URL` to the deployed FastAPI origin (e.g. `https://unshwn-api.onrender.com`, no trailing slash).
+- **Backend (Render, free tier):** Deploy [render.yaml](render.yaml) (`rootDir: apps/api`, `pip install .`, `uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log`, health check `/health`). Public mode requires **no Gemini/Groq keys and no Tesseract**. Set `UNSHWN_CORS_ORIGINS` to the exact Vercel origin (comma-separated; wildcards are rejected).
+- **Private local mode:** Only local development/private containers running `create_app(private=True)` mount `/redact`, `/live-status`, `/live-analyze`, `/investigate/status`, `/investigate`, and `/investigate/verify`. Those modes require Tesseract 5 and server-side `GEMINI_API_KEY` + `UNSHWN_ENABLE_LIVE_GEMINI=1`.
+- **Sanitized offline benchmark (`eval-v1`):** `15/15` complete, `10 TP / 0 FP / 0 FN` (100.0% precision/recall/F1 across all 5 rules), `10/10` evidence coverage, `1.261 ms` mean / `1.066 ms` median deterministic latency (`artifacts/evaluation/benchmark.md`). Note that `eval-v1` is a fictional regression set; real Gemini extraction remains non-deterministic (see Phase 6B–6D diagnostics).
 
 ## Setup
 

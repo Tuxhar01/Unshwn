@@ -128,9 +128,12 @@ function isFixPlan(value: unknown): value is FixPlan {
 function isDemoManifest(value: unknown): value is DemoManifest {
   return (
     isRecord(value) &&
-    value.fixture_id === 'mira' &&
+    (value.fixture_id === 'mira' ||
+      value.fixture_id === 'tara' ||
+      value.fixture_id === 'arjun') &&
     Array.isArray(value.posts) &&
-    typeof value.verification_url === 'string' &&
+    (value.verification_url === null ||
+      typeof value.verification_url === 'string') &&
     value.posts.every(
       (entry) =>
         isRecord(entry) &&
@@ -216,6 +219,289 @@ export function loadDemoManifest(
     url,
     { method: 'GET', signal: options.signal },
     isDemoManifest,
+    options.fetchImpl,
+  )
+}
+
+export interface LiveDatasetMeta {
+  id: 'unseen-campus'
+  label: string
+  post_count: number
+  has_precomputed_clues: boolean
+}
+
+export interface LiveStatusResponse {
+  enabled: boolean
+  live_flag_enabled: boolean
+  credentials_configured: boolean
+  provider: string
+  model: string
+  datasets: LiveDatasetMeta[]
+}
+
+export interface LiveStageStatus {
+  id:
+    | 'preparing_evidence'
+    | 'ai_clue_extraction'
+    | 'evidence_validation'
+    | 'contextual_reasoning'
+    | 'complete'
+  label: string
+  status: 'complete' | 'incomplete' | 'failed' | 'skipped'
+}
+
+export interface LiveAnalysisResponse {
+  dataset_id: string
+  status: 'complete' | 'incomplete' | 'failed'
+  provenance: 'fresh'
+  provider: string
+  model: string
+  mode: 'per-post' | 'batch'
+  duration_ms: number
+  request_count: number
+  accepted_clue_count: number
+  rejected_issue_count: number
+  error: string | null
+  issues: Array<{
+    kind: string
+    category: string
+    field: string
+    reason: string
+    retry: string
+  }>
+  stages: LiveStageStatus[]
+  posts: RecomputeResult['posts']
+  analysis: RecomputeResult | null
+  fix_plan: FixPlan | null
+}
+
+function isLiveStatusResponse(value: unknown): value is LiveStatusResponse {
+  return (
+    isRecord(value) &&
+    typeof value.enabled === 'boolean' &&
+    typeof value.provider === 'string' &&
+    typeof value.model === 'string' &&
+    Array.isArray(value.datasets)
+  )
+}
+
+function isLiveAnalysisResponse(value: unknown): value is LiveAnalysisResponse {
+  return (
+    isRecord(value) &&
+    typeof value.dataset_id === 'string' &&
+    (value.status === 'complete' ||
+      value.status === 'incomplete' ||
+      value.status === 'failed') &&
+    value.provenance === 'fresh' &&
+    typeof value.provider === 'string' &&
+    typeof value.model === 'string' &&
+    Array.isArray(value.stages) &&
+    Array.isArray(value.posts)
+  )
+}
+
+export function fetchLiveStatus(options: ClientOptions = {}) {
+  return requestJson(
+    resolveUrl('/live-status', options.baseUrl),
+    { method: 'GET', signal: options.signal },
+    isLiveStatusResponse,
+    options.fetchImpl,
+  )
+}
+
+export function runLiveAnalysis(
+  payload: {
+    dataset_id: 'unseen-campus'
+    confirm_fictional: true
+    mode: 'per-post' | 'batch'
+  },
+  options: ClientOptions = {},
+) {
+  return requestJson(
+    resolveUrl('/live-analyze', options.baseUrl),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: options.signal,
+    },
+    isLiveAnalysisResponse,
+    options.fetchImpl,
+  )
+}
+
+export interface InvestigationStatusResponse {
+  enabled: boolean
+  live_flag_enabled: boolean
+  credentials_configured: boolean
+  max_posts: number
+  max_bytes: number
+  provider: string
+  model: string
+  disclosure: string
+}
+
+export interface UserPostUploadPayload {
+  id: string
+  order: number
+  caption: string
+  filename: string
+  image_base64: string
+}
+
+export interface UserInvestigationResponse {
+  status: 'complete' | 'incomplete' | 'failed'
+  provenance: 'fresh'
+  source: 'user_upload'
+  provider: string
+  model: string
+  mode: 'per-post' | 'batch'
+  duration_ms: number
+  request_count: number
+  accepted_clue_count: number
+  rejected_issue_count: number
+  error: string | null
+  issues: Array<{
+    kind: string
+    category: string
+    field: string
+    reason: string
+    retry: string
+  }>
+  posts: RecomputeResult['posts']
+  analysis: RecomputeResult | null
+  fix_plan: FixPlan | null
+  zero_findings_note: string | null
+}
+
+function isInvestigationStatus(
+  value: unknown,
+): value is InvestigationStatusResponse {
+  return (
+    isRecord(value) &&
+    typeof value.enabled === 'boolean' &&
+    typeof value.max_posts === 'number' &&
+    typeof value.max_bytes === 'number' &&
+    typeof value.disclosure === 'string'
+  )
+}
+
+function isUserInvestigationResponse(
+  value: unknown,
+): value is UserInvestigationResponse {
+  return (
+    isRecord(value) &&
+    (value.status === 'complete' ||
+      value.status === 'incomplete' ||
+      value.status === 'failed') &&
+    value.provenance === 'fresh' &&
+    value.source === 'user_upload' &&
+    Array.isArray(value.posts)
+  )
+}
+
+export function fetchInvestigationStatus(options: ClientOptions = {}) {
+  return requestJson(
+    resolveUrl('/investigate/status', options.baseUrl),
+    { method: 'GET', signal: options.signal },
+    isInvestigationStatus,
+    options.fetchImpl,
+  )
+}
+
+export function runUserInvestigation(
+  payload: {
+    posts: UserPostUploadPayload[]
+    confirm_authorized: true
+    consent_third_party_ai: true
+    mode: 'per-post' | 'batch'
+  },
+  options: ClientOptions = {},
+) {
+  return requestJson(
+    resolveUrl('/investigate', options.baseUrl),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: options.signal,
+    },
+    isUserInvestigationResponse,
+    options.fetchImpl,
+  )
+}
+
+export interface VerifyInvestigationResponse {
+  status: 'verified' | 'partially_effective' | 'failed' | 'inconclusive'
+  provenance: 'fresh'
+  provider: string
+  model: string
+  mode: 'per-post' | 'batch'
+  duration_ms: number
+  request_count: number
+  total_cost: number
+  before_exposure: string | null
+  after_exposure: string | null
+  removed_finding_ids: string[]
+  remaining_finding_ids: string[]
+  new_finding_ids: string[]
+  residual_detected: boolean
+  error: string | null
+  after_posts: RecomputeResult['posts']
+  after_clues?: Array<{
+    type: string
+    value: string
+    subject: string
+    post_ids: string[]
+    sources: string[]
+  }>
+  after_findings?: Array<{
+    id: string
+    category: string
+    severity: number
+    evidence_level: string
+  }>
+  modified_images_base64: Record<string, string>
+}
+
+function isVerifyInvestigationResponse(
+  value: unknown,
+): value is VerifyInvestigationResponse {
+  return (
+    isRecord(value) &&
+    (value.status === 'verified' ||
+      value.status === 'partially_effective' ||
+      value.status === 'failed' ||
+      value.status === 'inconclusive') &&
+    value.provenance === 'fresh' &&
+    typeof value.provider === 'string' &&
+    typeof value.model === 'string' &&
+    Array.isArray(value.removed_finding_ids) &&
+    Array.isArray(value.remaining_finding_ids) &&
+    Array.isArray(value.new_finding_ids)
+  )
+}
+
+export function verifyUserInvestigation(
+  payload: {
+    posts: UserPostUploadPayload[]
+    before: RecomputeResult
+    actions: FixPlan['actions']
+    confirm_authorized: true
+    consent_third_party_ai: true
+    mode: 'per-post' | 'batch'
+  },
+  options: ClientOptions = {},
+) {
+  return requestJson(
+    resolveUrl('/investigate/verify', options.baseUrl),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: options.signal,
+    },
+    isVerifyInvestigationResponse,
     options.fetchImpl,
   )
 }

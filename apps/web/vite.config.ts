@@ -7,11 +7,17 @@ export default defineConfig(({ mode }) => {
   const apiTarget = env.VITE_DEV_API_TARGET || 'http://127.0.0.1:8000'
   return {
     plugins: [react(), tailwindcss()],
+    test: {
+      exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
+    },
     server: {
       proxy: {
         '/health': { target: apiTarget, changeOrigin: false },
         '/recompute': { target: apiTarget, changeOrigin: false },
         '/fix': { target: apiTarget, changeOrigin: false },
+        '/live-status': { target: apiTarget, changeOrigin: false },
+        '/live-analyze': { target: apiTarget, changeOrigin: false },
+        '/investigate': { target: apiTarget, changeOrigin: false },
       },
     },
   }

@@ -1,0 +1,92 @@
+{
+  "version": "tara-demo-v1",
+  "run_status": "complete",
+  "provenance": "saved",
+  "posts": [
+    {
+      "id": "t1",
+      "order": 1,
+      "image_ref": "doorstep.png",
+      "caption": "Home in Alderbrook after the evening walk."
+    },
+    {
+      "id": "t2",
+      "order": 2,
+      "image_ref": "running.png",
+      "caption": "Leaving home at 06:45 every weekday for my morning run."
+    },
+    {
+      "id": "t3",
+      "order": 3,
+      "image_ref": "library.png",
+      "caption": "Community book swap meets on Saturday mornings."
+    },
+    {
+      "id": "t4",
+      "order": 4,
+      "image_ref": "ridge.png",
+      "caption": "Clear sky over the ridge this afternoon."
+    }
+  ],
+  "clues": [
+    {
+      "id": "tara-home",
+      "type": "home_area",
+      "normalized_value": "Alderbrook",
+      "subject": "self",
+      "time_context": "current",
+      "place_context": "Alderbrook",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "t1-o-home",
+          "post_id": "t1",
+          "source": "caption",
+          "evidence_text": "Alderbrook",
+          "legibility": "explicit",
+          "span": { "start": 8, "end": 18 }
+        }
+      ]
+    },
+    {
+      "id": "tara-routine",
+      "type": "routine_time",
+      "normalized_value": "06:45",
+      "subject": "self",
+      "time_context": "current",
+      "place_context": "Alderbrook",
+      "dismissed": false,
+      "occurrences": [
+        {
+          "id": "t2-o-routine",
+          "post_id": "t2",
+          "source": "caption",
+          "evidence_text": "06:45",
+          "legibility": "explicit",
+          "span": { "start": 16, "end": 21 }
+        }
+      ]
+    }
+  ],
+  "contextual_evidence": [
+    {
+      "id": "tara-repetition",
+      "predicate": "repetition",
+      "subject": "self",
+      "time_context": "current",
+      "place_context": "Alderbrook",
+      "occurrence_ids": ["t2-o-routine"]
+    },
+    {
+      "id": "tara-departure",
+      "predicate": "home_departure",
+      "subject": "self",
+      "time_context": "current",
+      "place_context": "Alderbrook",
+      "occurrence_ids": ["t2-o-routine"]
+    }
+  ],
+  "inferences": [],
+  "questions": [],
+  "exposure_level": "no_rules_triggered"
+}

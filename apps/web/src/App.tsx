@@ -1,7 +1,15 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { LandingPage } from './features/landing/LandingPage'
+import { InvestigationWorkspace } from './features/investigation/InvestigationWorkspace'
+
 export default function App() {
   return (
-    <main className="p-6">
-      <h1 className="text-2xl font-semibold">Unshwn</h1>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/workspace" element={<InvestigationWorkspace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
