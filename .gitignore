@@ -10,6 +10,9 @@ uploads/
 /apps/web/test-results/
 /apps/web/playwright-report/
 
+# Local editor configuration
+.vscode/
+
 # Web
 node_modules/
 .pnpm-store/

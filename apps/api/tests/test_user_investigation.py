@@ -265,7 +265,6 @@ def test_public_app_blocks_verify_route():
 
 def test_verify_route_distinguishes_verified_failed_and_inconclusive():
     from app.extraction.__main__ import load_fixture
-    from app.extraction.ocr import OcrResult
     from app.extraction.providers import MockProvider
 
     batch, images = load_fixture(confirmed=True)
@@ -399,7 +398,6 @@ def test_verify_route_distinguishes_verified_failed_and_inconclusive():
     assert inconclusive.status_code == 200
     assert inconclusive.json()["status"] == "inconclusive"
     assert inconclusive.json()["error"] == "provider_timeout"
-    _ = OcrResult
 
 
 def test_verify_route_reports_after_clues_when_new_identifier_keeps_finding_active():
