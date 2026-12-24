@@ -653,7 +653,8 @@ def test_original_pass_and_standalone_use_identical_sdk_requests(
         text, image = body["contents"][0]["parts"]
         payload = json.loads(text["text"])
         post_id = payload["post_id"]
-        assert set(payload) == {"post_id", "caption", "ocr"}
+        assert set(payload) <= {"post_id", "caption", "ocr", "candidate_contacts"}
+        assert {"post_id", "caption", "ocr"} <= set(payload)
         blob = image["inlineData"]
         assert blob.get("mime_type", blob.get("mimeType")) == "image/png"
         assert blob["data"] == base64.urlsafe_b64encode(expected[post_id]).decode(

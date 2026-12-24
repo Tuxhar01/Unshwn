@@ -76,7 +76,7 @@ _PLACE = rf"(?P<place>{_NAME}(?:[ \t]+{_NAME}){{0,4}})"
 _LEAD = r"(?:^|(?<=[.!;\n]))[^\w\n\"'‘’“”]*"
 _RESIDENCES = (
     re.compile(
-        _LEAD + rf"(?i:(?:I|we) live in|(?:my|our) (?:house|home|apartment) (?:is )?in|"
+        _LEAD + rf"(?i:(?:I|we) live (?:in|at)|(?:my|our) (?:house|home|apartment) (?:is )?in|"
         rf"my friend (?P<friend>{_NAME}) lives in|(?:I am |I'm |I’m )?home (?:sweet home )?in|"
         r"(?:(?:my|our) )?home (?:base|area)(?: is|:)|(?:my|our) home is) " + _PLACE,
     ),

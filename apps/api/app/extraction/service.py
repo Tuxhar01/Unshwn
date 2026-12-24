@@ -253,6 +253,40 @@ def _record_result(run: PostRun, validated: _Validated) -> None:
     run.status = "complete"
 
 
+def _retry_hint(issue: Rejection) -> str:
+    reason = issue.reason
+    if reason == "unsupported_fact":
+        return (
+            f"\nCorrect this validation issue: {issue.field} ({reason}). "
+            "Omit contextual_evidence entries (return []) unless a verbatim quote "
+            "from that SAME caption explicitly contains a cue for repetition, "
+            "place_association, home_departure, home_return, household_absence, "
+            "or future_or_ongoing_trip. Do not emit facts for ownership, email, "
+            "birthday, or negated/uncertain statements."
+        )
+    if reason in {"quote_not_found", "quote_does_not_match", "outside_caption"}:
+        return (
+            f"\nCorrect this validation issue: {issue.field} ({reason}). "
+            "If source is 'caption', copy evidence_text verbatim with exact casing "
+            "from that post's caption (never from the image or OCR). If the text "
+            "appears only in the image, set source='image' with exact OCR text and box."
+        )
+    if reason in {"unconfirmed_ocr_location", "missing_box"}:
+        return (
+            f"\nCorrect this validation issue: {issue.field} ({reason}). "
+            "Copy the exact OCR text and normalized box object from the supplied "
+            "ocr (or candidate_contacts) array for that post. Omit any image text "
+            "not present in ocr."
+        )
+    if reason == "conflicting_owner":
+        return (
+            f"\nCorrect this validation issue: {issue.field} ({reason}). "
+            "Use 'self' only when the text explicitly asserts author ownership; "
+            "otherwise use the named subject or 'unknown'. Do not merge distinct people."
+        )
+    return f"\nCorrect this validation issue: {issue.field} ({reason})."
+
+
 def _request(
     run: PostRun,
     post: Post,
@@ -367,9 +401,7 @@ def _send(
             retry = "transient"
         elif error == "invalid_extraction":
             retry = "validation"
-            retry_hint = (
-                f"\nCorrect this validation issue: {issue.field} ({issue.reason})."
-            )
+            retry_hint = _retry_hint(issue)
         else:
             retry = "not_retryable"
         if retry != "not_retryable" and attempt == 2:

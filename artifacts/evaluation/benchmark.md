@@ -9,7 +9,7 @@ Evidence coverage counts reported findings with a traceable source path.
 
 15/15 complete, 0 incomplete, 0 expected findings excluded.
 Timing covers validation and recomputation, including ordered prefixes.
-All attempts took 20.297 ms in total, 1.353 ms mean and 1.136 ms median.
+All attempts took 17.796 ms in total, 1.186 ms mean and 1.150 ms median.
 
 | Rule | TP | FP | FN | Precision | Recall | F1 | Inspectable / reported |
 |---|---:|---:|---:|---:|---:|---:|---:|

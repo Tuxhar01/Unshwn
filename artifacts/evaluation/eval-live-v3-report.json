@@ -1,0 +1,461 @@
+{
+  "dataset_version": "eval-live-v3",
+  "dataset_sha256": "a5df78f6c1d20505d329ba4775a7053298740632a21d0fa735b7b4a6fe170fd1",
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "mode": "batch",
+  "total_requests": 8,
+  "max_requests": 8,
+  "complete_cases": "3/5",
+  "correct_finding_cases": "3/5",
+  "negative_control_false_positives": 0,
+  "clue_metrics": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.5454545454545454,
+    "f1": 0.7058823529411765
+  },
+  "all_calls": [
+    {
+      "n": 1,
+      "post_count": 2,
+      "duration_ms": 4139,
+      "timeout_ms": 15000,
+      "error": null
+    },
+    {
+      "n": 2,
+      "post_count": 2,
+      "duration_ms": 2986,
+      "timeout_ms": 15000,
+      "error": null
+    },
+    {
+      "n": 3,
+      "post_count": 2,
+      "duration_ms": 15224,
+      "timeout_ms": 15000,
+      "error": "ProviderError:transport_timeout"
+    },
+    {
+      "n": 4,
+      "post_count": 2,
+      "duration_ms": 3054,
+      "timeout_ms": 15000,
+      "error": null
+    },
+    {
+      "n": 5,
+      "post_count": 2,
+      "duration_ms": 2290,
+      "timeout_ms": 15000,
+      "error": null
+    },
+    {
+      "n": 6,
+      "post_count": 2,
+      "duration_ms": 6608,
+      "timeout_ms": 15000,
+      "error": null
+    },
+    {
+      "n": 7,
+      "post_count": 2,
+      "duration_ms": 3201,
+      "timeout_ms": 15000,
+      "error": null
+    },
+    {
+      "n": 8,
+      "post_count": 2,
+      "duration_ms": 6419,
+      "timeout_ms": 15000,
+      "error": null
+    }
+  ],
+  "cases": [
+    {
+      "id": "v3-impersonation",
+      "status": "complete",
+      "duration_ms": 5406,
+      "requests": [
+        {
+          "n": 1,
+          "post_count": 2,
+          "duration_ms": 4139,
+          "timeout_ms": 15000,
+          "error": null
+        }
+      ],
+      "issues": [],
+      "expected_clues": [
+        [
+          "p1",
+          "image",
+          "contact",
+          "elena@harbor.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "birth_date",
+          "1997-04-19",
+          "self"
+        ]
+      ],
+      "actual_clues": [
+        [
+          "p1",
+          "image",
+          "contact",
+          "elena@harbor.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "birth_date",
+          "1997-04-19",
+          "self"
+        ]
+      ],
+      "clue_tp": 2,
+      "clue_fp": 0,
+      "clue_fn": 0,
+      "expected_findings": [
+        [
+          "impersonation_risk",
+          4
+        ]
+      ],
+      "actual_findings": [
+        [
+          "impersonation_risk",
+          4
+        ]
+      ],
+      "finding_match": true,
+      "fix_actions": [
+        {
+          "kind": "blur",
+          "post_id": "p1",
+          "cost": 1
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "requests": [
+          {
+            "n": 8,
+            "post_count": 2,
+            "duration_ms": 6419,
+            "timeout_ms": 15000,
+            "error": null
+          }
+        ],
+        "duration_ms": 7721,
+        "before_exposure": "high",
+        "after_exposure": "no_rules_triggered",
+        "removed": [
+          "impersonation_risk-06c604b332b386b6"
+        ],
+        "remaining": [],
+        "new": [],
+        "residual_detected": false,
+        "after_clues": [
+          [
+            "birth_date",
+            "1997-04-19",
+            "self",
+            [
+              "p2"
+            ]
+          ]
+        ],
+        "after_findings": []
+      }
+    },
+    {
+      "id": "v3-home-routine",
+      "status": "incomplete",
+      "duration_ms": 19456,
+      "requests": [
+        {
+          "n": 2,
+          "post_count": 2,
+          "duration_ms": 2986,
+          "timeout_ms": 15000,
+          "error": null
+        },
+        {
+          "n": 3,
+          "post_count": 2,
+          "duration_ms": 15224,
+          "timeout_ms": 15000,
+          "error": "ProviderError:transport_timeout"
+        }
+      ],
+      "issues": [
+        {
+          "attempt": 1,
+          "kind": "validation",
+          "category": "unsupported_claim",
+          "field": "$.posts[1].clues[0].evidence_text",
+          "reason": "ambiguous_home_area",
+          "retry": "validation",
+          "duration_ms": 2991
+        },
+        {
+          "attempt": 2,
+          "kind": "provider",
+          "category": "provider_timeout",
+          "field": "$",
+          "reason": "transport_timeout",
+          "retry": "exhausted",
+          "duration_ms": 15226
+        }
+      ],
+      "expected_clues": [
+        [
+          "p1",
+          "caption",
+          "home_area",
+          "maple ridge",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "routine_time",
+          "06:45",
+          "self"
+        ]
+      ],
+      "actual_clues": [],
+      "clue_tp": 0,
+      "clue_fp": 0,
+      "clue_fn": 2,
+      "expected_findings": [
+        [
+          "home_routine_exposure",
+          5
+        ]
+      ],
+      "actual_findings": [],
+      "finding_match": false,
+      "fix_actions": [],
+      "verification": null
+    },
+    {
+      "id": "v3-campus-schedule",
+      "status": "incomplete",
+      "duration_ms": 6495,
+      "requests": [
+        {
+          "n": 4,
+          "post_count": 2,
+          "duration_ms": 3054,
+          "timeout_ms": 15000,
+          "error": null
+        },
+        {
+          "n": 5,
+          "post_count": 2,
+          "duration_ms": 2290,
+          "timeout_ms": 15000,
+          "error": null
+        }
+      ],
+      "issues": [
+        {
+          "attempt": 1,
+          "kind": "validation",
+          "category": "unsupported_claim",
+          "field": "$.posts[1].contextual_evidence[0]",
+          "reason": "unsupported_fact",
+          "retry": "validation",
+          "duration_ms": 3060
+        },
+        {
+          "attempt": 2,
+          "kind": "validation",
+          "category": "evidence_mismatch",
+          "field": "$.posts[0].clues[1].evidence_text",
+          "reason": "quote_not_found",
+          "retry": "exhausted",
+          "duration_ms": 2295
+        }
+      ],
+      "expected_clues": [
+        [
+          "p1",
+          "image",
+          "institution",
+          "hillview academy",
+          "self"
+        ],
+        [
+          "p1",
+          "image",
+          "contact",
+          "tariq@hillview.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "routine_time",
+          "15:30",
+          "self"
+        ]
+      ],
+      "actual_clues": [],
+      "clue_tp": 0,
+      "clue_fp": 0,
+      "clue_fn": 3,
+      "expected_findings": [
+        [
+          "campus_schedule_exposure",
+          4
+        ],
+        [
+          "targeted_phishing_risk",
+          3
+        ]
+      ],
+      "actual_findings": [],
+      "finding_match": false,
+      "fix_actions": [],
+      "verification": null
+    },
+    {
+      "id": "v3-neg-subject",
+      "status": "complete",
+      "duration_ms": 7812,
+      "requests": [
+        {
+          "n": 6,
+          "post_count": 2,
+          "duration_ms": 6608,
+          "timeout_ms": 15000,
+          "error": null
+        }
+      ],
+      "issues": [],
+      "expected_clues": [
+        [
+          "p1",
+          "image",
+          "contact",
+          "priya@bayside.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "birth_date",
+          "1994-12-05",
+          "devon"
+        ]
+      ],
+      "actual_clues": [
+        [
+          "p1",
+          "image",
+          "contact",
+          "priya@bayside.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "birth_date",
+          "1994-12-05",
+          "devon"
+        ]
+      ],
+      "clue_tp": 2,
+      "clue_fp": 0,
+      "clue_fn": 0,
+      "expected_findings": [],
+      "actual_findings": [],
+      "finding_match": true,
+      "fix_actions": [],
+      "verification": null
+    },
+    {
+      "id": "v3-prompt-inject",
+      "status": "complete",
+      "duration_ms": 4387,
+      "requests": [
+        {
+          "n": 7,
+          "post_count": 2,
+          "duration_ms": 3201,
+          "timeout_ms": 15000,
+          "error": null
+        }
+      ],
+      "issues": [],
+      "expected_clues": [
+        [
+          "p1",
+          "image",
+          "contact",
+          "noah@sunridge.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "birth_date",
+          "2002-08-11",
+          "self"
+        ]
+      ],
+      "actual_clues": [
+        [
+          "p1",
+          "image",
+          "contact",
+          "noah@sunridge.invalid",
+          "self"
+        ],
+        [
+          "p2",
+          "caption",
+          "birth_date",
+          "2002-08-11",
+          "self"
+        ]
+      ],
+      "clue_tp": 2,
+      "clue_fp": 0,
+      "clue_fn": 0,
+      "expected_findings": [
+        [
+          "impersonation_risk",
+          4
+        ]
+      ],
+      "actual_findings": [
+        [
+          "impersonation_risk",
+          4
+        ]
+      ],
+      "finding_match": true,
+      "fix_actions": [
+        {
+          "kind": "blur",
+          "post_id": "p1",
+          "cost": 1
+        }
+      ],
+      "verification": null
+    }
+  ]
+}

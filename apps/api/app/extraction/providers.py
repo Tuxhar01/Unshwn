@@ -159,10 +159,25 @@ punctuation or reformatting. Omit box. Caption evidence does not require OCR.
 Quote only an explicitly owned contact value, never a sentence referring to a card.
 Only label a date as birth_date when the text explicitly identifies it as such.
 For source image, copy exact legible OCR words and their normalized box (x,y,width,height).
-Never claim image text absent from the OCR. Use source visual only for a non-text
-vehicle or landmark, with that generic type as evidence_text and a proposed box.
-Only include explicit contextual facts. Each occurrence_indices list must refer
-to supporting entries in clues by zero-based index. Never cite visual entries."""
+Never claim image text absent from the OCR. Use candidate_contacts only as exact
+unowned OCR observations; still determine subject strictly from explicit text
+('self' only with explicit author ownership, otherwise a named subject or 'unknown').
+Use type 'identifier' only for explicit identifying tokens such as a username,
+handle, student/employee/ID/badge number, or full name on an ID/card document —
+never for a casual standalone first name mentioned in a caption to attribute a
+statement (for example, 'My friend Leo was born on...' gives subject 'Leo' on
+birth_date, NOT an identifier clue for 'Leo'). Apply this same rule consistently
+on both initial and post-edit passes. Use source visual only for a non-text vehicle or
+landmark, with that generic type as evidence_text and a proposed box.
+Return contextual_evidence as [] unless a verbatim substring of that SAME caption
+explicitly states a predicate cue (repetition like "every Tuesday"/"daily",
+place_association like "at campus"/"from home", home_departure like "leaving my home",
+home_return like "back home", household_absence like "nobody will be home", or
+future_or_ongoing_trip like "away"/"flight"/"vacation"). Never emit contextual_evidence
+for ownership, email, contact, birthday or general narrative sentences.
+Never paraphrase caption text: copy evidence_text character-for-character verbatim.
+Each occurrence_indices list must refer to supporting entries in clues by zero-based
+index. Never cite visual entries."""
 
 INSTRUCTION = (
     "Extract only clues and contextual evidence for one fictional post.\n" + _EVIDENCE
@@ -174,22 +189,36 @@ post_id, including empty posts. Copy each post_id exactly once. Use the other
 posts to understand explicit subject, time and place connections, but never
 transfer a quote, an OCR box, ownership or a fact from one post to another.
 Each fact needs a verbatim evidence_text quote from that same caption supporting
-its predicate and occurrence_indices within that post's clues array. Keep distinct
-people separate. Missing facts remain unknown. Never output findings or risks.
+its predicate and occurrence_indices within that post's clues array. When no
+caption explicitly states a supported predicate cue, return contextual_evidence: [].
+Keep distinct people separate. Missing facts remain unknown. Never output findings or risks.
 """
     + _EVIDENCE
 )
 
 
+_CONTACT_EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+
+
+def ocr_contact_candidates(ocr: OcrResult) -> list[dict[str, object]]:
+    """Return unowned email candidates grounded directly in OCR words."""
+    return [
+        {"text": w.text, "box": w.box.model_dump()}
+        for w in ocr.words
+        if _CONTACT_EMAIL.fullmatch(w.text)
+    ]
+
+
 def post_text(post: Post, ocr: OcrResult) -> str:
-    return json.dumps(
-        {
-            "post_id": post.id,
-            "caption": post.caption,
-            "ocr": [{"text": w.text, "box": w.box.model_dump()} for w in ocr.words],
-        },
-        ensure_ascii=False,
-    )
+    payload: dict[str, object] = {
+        "post_id": post.id,
+        "caption": post.caption,
+        "ocr": [{"text": w.text, "box": w.box.model_dump()} for w in ocr.words],
+    }
+    candidates = ocr_contact_candidates(ocr)
+    if candidates:
+        payload["candidate_contacts"] = candidates
+    return json.dumps(payload, ensure_ascii=False)
 
 
 def check_timeout(timeout_ms: int) -> None:
