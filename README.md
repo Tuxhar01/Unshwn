@@ -9,19 +9,27 @@
 
 *Harmless alone. Revealing together.*
 
-[![Version](https://img.shields.io/badge/Version-1.2-FF8966?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
-[![ForgeHacks](https://img.shields.io/badge/ForgeHacks-2026-181818?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
-[![Track](https://img.shields.io/badge/Track-AI%20%2B%20Cybersecurity-FF8966?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
+[![Version](https://img.shields.io/badge/VERSION-1.2-FF8966?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
+[![ForgeHacks](https://img.shields.io/badge/FORGEHACKS-2026-181818?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
+[![Track](https://img.shields.io/badge/AI%20%2B%20CYBERSECURITY-FF8966?style=for-the-badge)](https://github.com/Tuxhar01/Unshwn)
 
 [![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Gemini](https://img.shields.io/badge/Google%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
+[![Render](https://img.shields.io/badge/Render-000000?style=flat-square&logo=render&logoColor=white)](https://render.com/)
 
-### [🌐 Live Demo](https://unshwn.vercel.app/) · [🔍 Investigation Workspace](https://unshwn.vercel.app/workspace) · [📊 Evaluation Results](artifacts/evaluation/live-evaluation-summary.md)
+### [🌐 Live Demo](https://unshwn.vercel.app/) · [🎬 Watch Demo](https://youtu.be/RwQOShYChrA) · [🔍 Investigation Workspace](https://unshwn.vercel.app/workspace) · [📊 Evaluation](artifacts/evaluation/live-evaluation-summary.md)
 
 **Built independently for ForgeHacks 2026 — AI + Cybersecurity**
+
+<br>
+
+<a href="https://unshwn.vercel.app/">
+  <img src="docs/assets/unshwn-cover.png" alt="Unshwn — Hidden in plain sight" width="100%">
+</a>
 
 </div>
 
@@ -41,6 +49,26 @@ It connects validated evidence, explains how privacy exposures arise, and comput
 
 ---
 
+## 🎬 Project Demonstration
+
+Explore Unshwn's cross-post privacy reasoning, interactive evidence graph, minimum-cost interventions, and independent AI verification in under three minutes.
+
+<div align="center">
+
+<a href="https://youtu.be/RwQOShYChrA">
+  <img src="docs/assets/demo-thumbnail.png" alt="Watch the Unshwn project demonstration" width="85%">
+</a>
+
+### [▶ Watch the full demonstration on YouTube](https://youtu.be/RwQOShYChrA)
+
+[![Try Unshwn](https://img.shields.io/badge/TRY%20UNSHWN-LIVE%20DEMO-FF8966?style=for-the-badge)](https://unshwn.vercel.app/)
+
+No account. No installation. No API key required for the public demo.
+
+</div>
+
+---
+
 ## 📑 Table of Contents
 
 - [The Problem](#-the-problem)
@@ -51,20 +79,23 @@ It connects validated evidence, explains how privacy exposures arise, and comput
 - [Engineering and Evaluation](#-engineering-and-evaluation)
 - [Security and Privacy](#-security-and-privacy)
 - [Technology Stack](#-technology-stack)
+- [Repository Structure](#-repository-structure)
 - [Getting Started](#-getting-started)
 - [Private AI Investigation](#-private-ai-investigation)
 - [Testing and Reproducibility](#-testing-and-reproducibility)
+- [Documentation](#-documentation)
 - [Deployment](#-deployment)
 - [Limitations](#-limitations)
 - [Roadmap](#-roadmap)
+- [Developer](#-developer)
 
 ---
 
 ## 🎯 The Problem
 
-Traditional privacy checks generally examine content in isolation.
+Privacy exposure is not always visible within a single post.
 
-However, privacy exposure can emerge through relationships between information distributed across multiple posts.
+Information distributed across multiple posts can create connections that reveal considerably more than a person intended to share.
 
 Consider the following fictional example:
 
@@ -78,7 +109,9 @@ None of these posts independently triggers Unshwn's modeled impersonation rule.
 
 Once connected through compatible subject ownership and validated evidence, however, they create a cross-post impersonation finding with a severity of **4/5**.
 
-This cumulative exposure is the problem Unshwn is designed to address.
+<div align="center">
+  <img src="docs/assets/02-cross-post-privacy.png" alt="Cross-post privacy exposure demonstrated through fictional social media posts" width="100%">
+</div>
 
 ### Who is it for?
 
@@ -87,11 +120,11 @@ This cumulative exposure is the problem Unshwn is designed to address.
 - Individuals seeking to understand cumulative privacy exposure.
 - Privacy and cybersecurity researchers exploring explainable risk detection.
 
+Unshwn aims to help people understand these connections before someone else does.
+
 ---
 
 ## 💡 What Makes Unshwn Different
-
-Unshwn is built around a fundamental architectural principle:
 
 <div align="center">
 
@@ -99,9 +132,11 @@ Unshwn is built around a fundamental architectural principle:
 
 </div>
 
-Instead of asking a language model to directly decide whether a social media profile is safe, Unshwn separates probabilistic AI extraction from deterministic security reasoning.
+I deliberately avoided building a system where a language model directly determines whether someone's profile is safe.
 
-| Capability | Conventional AI-only approach | Unshwn |
+Instead, Unshwn separates probabilistic AI extraction from deterministic security reasoning.
+
+| Capability | AI-only approach | Unshwn |
 | :--- | :--- | :--- |
 | Evidence extraction | Model-generated observations | Source-grounded multimodal extraction |
 | Risk assessment | Model-generated judgment | Deterministic inference rules |
@@ -163,21 +198,17 @@ Findings depend on compatible evidence, subject attribution, temporal context, a
 
 Every finding can be traced to its supporting clues and original source posts.
 
-The investigation workspace brings together:
-
-- Original source posts.
-- Validated evidence.
-- Interactive clue relationships.
-- Finding severity and support paths.
-- Privacy intervention recommendations.
-
-This makes the reasoning process inspectable rather than presenting users with an unexplained risk score.
+The investigation workspace brings together source posts, validated evidence, interactive clue relationships, finding severity, and supporting evidence paths.
 
 ### 05 · Exposure Timeline
 
 Unshwn evaluates ordered post prefixes to identify when a privacy finding first becomes active.
 
 Users can exclude and restore individual posts to explore how their cumulative exposure changes.
+
+<div align="center">
+  <img src="docs/assets/04-explainable-reasoning.png" alt="Explainable evidence graph and counterfactual exposure analysis" width="100%">
+</div>
 
 ### 06 · Minimum-Cost Intervention
 
@@ -198,6 +229,10 @@ It performs exact subset enumeration for up to 15 candidate actions and uses a d
 
 The resulting plan identifies targeted changes intended to interrupt supporting evidence while minimizing content modification.
 
+<div align="center">
+  <img src="docs/assets/05-minimum-cost-intervention.png" alt="Simulated minimum-cost privacy intervention recommending two targeted blurs" width="100%">
+</div>
+
 ### 07 · Independent Verification
 
 A simulated intervention is not the same as a verified intervention.
@@ -217,11 +252,13 @@ This process can report unsuccessful or inconclusive outcomes instead of automat
 
 ## 🖥️ Interactive Demo
 
-### [Launch Unshwn →](https://unshwn.vercel.app/)
+### [Launch the investigation workspace →](https://unshwn.vercel.app/workspace)
 
-The public demonstration requires no account, API key, or installation.
+<div align="center">
+  <img src="docs/assets/03-investigation-workspace.png" alt="Unshwn interactive investigation workspace" width="100%">
+</div>
 
-It includes three fictional investigation scenarios:
+The public demonstration includes three fictional investigation scenarios:
 
 | Scenario | Purpose | Expected finding |
 | :--- | :--- | :--- |
@@ -241,12 +278,18 @@ It includes three fictional investigation scenarios:
 8. Inspect the two recommended targeted blur actions.
 9. Explore Tara and Arjun to compare positive and negative controls.
 
+<div align="center">
+  <img src="docs/assets/08-positive-negative-controls.png" alt="Positive and negative controls demonstrating context-aware privacy reasoning" width="100%">
+</div>
+
 > [!NOTE]
 > The public deployment uses saved fictional evidence with live deterministic reasoning and intervention optimization. Live AI extraction, personal uploads, and fresh verification are intentionally disabled in public mode.
 
 ---
 
 ## 🏗️ System Architecture
+
+Unshwn separates evidence extraction, validation, inference, optimization, and verification into distinct stages.
 
 ```mermaid
 flowchart TD
@@ -306,6 +349,10 @@ Evaluation is divided into deterministic reasoning benchmarks and live AI extrac
 
 These results are intentionally reported separately.
 
+<div align="center">
+  <img src="docs/assets/07-architecture-and-evidence.png" alt="System architecture and measured engineering evaluation results" width="100%">
+</div>
+
 ### Deterministic regression benchmark — `eval-v1`
 
 The benchmark evaluates the reasoning engine using supplied fictional evidence.
@@ -319,11 +366,10 @@ The benchmark evaluates the reasoning engine using supplied fictional evidence.
 | Finding-level precision | 100% |
 | Finding-level recall | 100% |
 | Finding-level F1 | 100% |
-| Evidence coverage | 10/10 |
 | Evaluated optimizer outcomes | 10/10 correct |
 | Mean processing latency | Approximately 1–2 ms |
 
-The benchmark covers validation and deterministic recomputation, including ordered prefixes. It excludes AI extraction, network latency, file I/O, and scoring.
+The benchmark covers validation and deterministic recomputation, including ordered prefixes. It excludes live AI extraction and provider network latency.
 
 📄 [Read the deterministic benchmark](artifacts/evaluation/benchmark.md)
 
@@ -353,11 +399,15 @@ The results demonstrate technical feasibility while identifying extraction relia
 
 📄 [Read the live evaluation summary](artifacts/evaluation/live-evaluation-summary.md)
 
-### 🔬 Fresh intervention verification
+### 🔬 Fresh Intervention Verification
 
 Two controlled live AI experiments successfully eliminated their original impersonation findings after targeted image interventions.
 
 One representative experiment used the fictional Elena dataset.
+
+<div align="center">
+  <img src="docs/assets/06-independent-verification.png" alt="Recorded private evaluation demonstrating independent verification after a targeted image blur" width="100%">
+</div>
 
 | Verification stage | Recorded result |
 | :--- | :--- |
@@ -423,17 +473,29 @@ Private investigation mode is intended for controlled local use. Additional auth
 | Public demonstration | Saved fictional evidence | No |
 | Deterministic benchmark | Supplied regression evidence | No |
 | Simulated intervention | Counterfactual evidence state | No |
-| Historical replay | Immutable saved verification record | No |
+| Historical replay | Saved verification record | No |
 | Private live investigation | Fresh OCR and Gemini extraction | Yes |
 | Fresh verification | Independently reprocessed modified content | Yes |
 
-The historical Phase 4 Gemini replay concerns a caption edit on post `p3` with cost 3. It is separate from the current public Mira two-blur plan with cost 2.
-
 Historical verification is never transferred to a newly simulated intervention.
+
+The historical Phase 4 Gemini replay concerns a caption edit on post `p3` with cost 3. It is separate from the current public Mira two-blur plan with cost 2.
 
 ---
 
 ## 🛠️ Technology Stack
+
+<div align="center">
+
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
+
+</div>
 
 | Layer | Technology |
 | :--- | :--- |
@@ -480,6 +542,10 @@ Unshwn/
 ├── artifacts/
 │   └── evaluation/          # Published evaluation reports
 │
+├── docs/
+│   ├── assets/               # Project documentation images
+│   └── TECHNICAL_REFERENCE.md
+│
 ├── render.yaml               # Backend deployment configuration
 ├── .env.example              # Environment configuration template
 └── README.md
@@ -525,17 +591,9 @@ python -m venv .\apps\api\.venv
 .\apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
 ```
 
-Backend:
+Backend: `http://127.0.0.1:8000`
 
-```text
-http://127.0.0.1:8000
-```
-
-Health check:
-
-```text
-http://127.0.0.1:8000/health
-```
+Health check: `http://127.0.0.1:8000/health`
 
 ### 4. Start the frontend
 
@@ -545,11 +603,7 @@ Open another PowerShell terminal from the repository root.
 corepack.cmd pnpm --filter @unshwn/web dev
 ```
 
-Open:
-
-```text
-http://localhost:5173
-```
+Open `http://localhost:5173` in your browser.
 
 Vite proxies supported API requests to the local backend.
 
@@ -566,17 +620,15 @@ To enable controlled local investigations, install Tesseract 5 and configure a v
 - Tesseract 5 with English language data.
 - Gemini API credentials.
 - Explicit live-mode opt-in.
-- Authorized, nonsensitive fictional test inputs for the documented evaluation commands.
+- Authorized fictional test inputs for the documented evaluation workflows.
 
-### Configure environment variables
-
-Copy the environment template into the ignored API environment file.
+### Configure the environment
 
 ```powershell
 Copy-Item .env.example apps/api/.env
 ```
 
-Configure privately:
+Configure the ignored environment file privately:
 
 ```env
 GEMINI_API_KEY=your_api_key
@@ -659,12 +711,6 @@ corepack.cmd pnpm --filter @unshwn/web build
 corepack.cmd pnpm contracts:check
 ```
 
-To regenerate shared contracts after modifying the canonical Pydantic models:
-
-```powershell
-corepack.cmd pnpm contracts:generate
-```
-
 ### Deterministic benchmark
 
 ```powershell
@@ -672,19 +718,6 @@ corepack.cmd pnpm contracts:generate
 ```
 
 The benchmark runs without provider credentials or live AI requests.
-
-Results are exported to:
-
-```text
-artifacts/evaluation/benchmark.json
-artifacts/evaluation/benchmark.md
-```
-
-### Bundled asset integrity
-
-```powershell
-.\apps\api\.venv\Scripts\python.exe apps/api/scripts/export_demo_assets.py --check
-```
 
 ### Live evaluation runner
 
@@ -694,23 +727,25 @@ A dedicated runner is available at:
 
 It supports offline planning, dataset integrity checks, explicit live opt-in, and bounded provider request budgets.
 
-Inspect its available options before executing:
-
 ```powershell
 .\apps\api\.venv\Scripts\python.exe apps/api/scripts/run_live_eval.py --help
 ```
 
-### Published evaluation artifacts
-
-| Artifact | Description |
-| :--- | :--- |
-| [Deterministic benchmark](artifacts/evaluation/benchmark.md) | Supplied-evidence regression results |
-| [Benchmark JSON](artifacts/evaluation/benchmark.json) | Machine-readable benchmark data |
-| [Live evaluation summary](artifacts/evaluation/live-evaluation-summary.md) | Live extraction results and limitations |
-| [Live evaluation v2](artifacts/evaluation/eval-live-v2-report.json) | Earlier held-out evaluation |
-| [Live evaluation v3](artifacts/evaluation/eval-live-v3-report.json) | Latest held-out evaluation |
-
 Failed and incomplete experiments are preserved alongside successful results.
+
+---
+
+## 📚 Documentation
+
+| Resource | Description |
+| :--- | :--- |
+| [Technical Reference](docs/TECHNICAL_REFERENCE.md) | Detailed implementation, configuration, and development workflows |
+| [Deterministic Benchmark](artifacts/evaluation/benchmark.md) | Supplied-evidence regression results |
+| [Benchmark JSON](artifacts/evaluation/benchmark.json) | Machine-readable benchmark data |
+| [Live Evaluation Summary](artifacts/evaluation/live-evaluation-summary.md) | Live extraction results and known limitations |
+| [Live Evaluation v2](artifacts/evaluation/eval-live-v2-report.json) | Earlier held-out evaluation |
+| [Live Evaluation v3](artifacts/evaluation/eval-live-v3-report.json) | Latest held-out evaluation |
+| [Video Demonstration](https://youtu.be/RwQOShYChrA) | Complete project walkthrough |
 
 ---
 
@@ -731,8 +766,6 @@ Unshwn's public demonstration is deployed using Vercel and Render.
 | Root directory | `apps/web` |
 | Build command | `pnpm build` |
 | Output directory | `dist` |
-
-Environment variable:
 
 ```env
 VITE_API_BASE_URL=https://unshwn-api.onrender.com
@@ -826,29 +859,45 @@ The long-term objective is to make privacy awareness proactive rather than react
 | Development | Solo |
 | Status | Working prototype with deployed public demonstration |
 
-I built Unshwn to explore a different approach to digital privacy: one that combines multimodal AI with evidence-grounded, explainable security reasoning.
+### Why I built Unshwn
 
-The project reflects my belief that AI systems should not only produce useful answers but also demonstrate why those answers are supported, where uncertainty remains, and whether proposed solutions actually address the original problem.
+I wanted to explore a different approach to digital privacy: one that combines multimodal AI with evidence-grounded, explainable security reasoning.
+
+During development, I encountered unsupported AI observations, ambiguous subject attribution, inconsistent OCR references, and unsuccessful verification attempts.
+
+Rather than hiding these failures or weakening validation, I used them to improve the system and establish clearer boundaries around what its results actually mean.
+
+The project reflects my belief that AI systems should not only produce useful answers but also demonstrate why those answers are supported, where uncertainty remains, and whether proposed solutions address the original problem.
+
+### AI-assisted development
+
+Antigravity was used as an AI-assisted development tool, and Unveo was used during demo video production. These tools are separate from Unshwn's runtime AI capabilities.
 
 ---
 
 ## 👤 Developer
 
-Designed and developed independently for ForgeHacks 2026.
+<div align="center">
+
+**Designed and developed independently for ForgeHacks 2026.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-Tuxhar01-181717?style=for-the-badge&logo=github)](https://github.com/Tuxhar01)
+
+</div>
 
 ---
 
 <div align="center">
 
-## ◈ UNSHWN
+# ◈ UNSHWN
 
-**See the connections. Understand the exposure. Protect what matters.**
+### See the connections. Understand the exposure. Protect what matters.
 
 *People should not have to choose between sharing their lives and protecting their privacy.*
 
-[🌐 Explore Unshwn](https://unshwn.vercel.app/) · [💻 Source Code](https://github.com/Tuxhar01/Unshwn) · [📊 Evaluation](artifacts/evaluation/live-evaluation-summary.md)
+[![Live Demo](https://img.shields.io/badge/EXPLORE-UNSHWN-FF8966?style=for-the-badge)](https://unshwn.vercel.app/)
+[![YouTube](https://img.shields.io/badge/WATCH-DEMO-FF0000?style=for-the-badge&logo=youtube)](https://youtu.be/RwQOShYChrA)
+[![GitHub](https://img.shields.io/badge/SOURCE-CODE-181717?style=for-the-badge&logo=github)](https://github.com/Tuxhar01/Unshwn)
 
 **Hidden in plain sight.**
 
