@@ -8,6 +8,12 @@
 - Each dataset's manifest and PNGs were SHA-256 locked **before** any live call and verified via local Tesseract OCR prior to consuming quota.
 - After observing `eval-live-v2`, it was treated as **development evidence** to tighten `identifier` guidance, add `live (?:in|at)` to residence matching, and clarify the `quote_not_found` retry hint. `eval-live-v3` was freshly authored, locked, and evaluated once without subsequent tuning.
 - Live requests are disabled by default (`UNSHWN_ENABLE_LIVE_GEMINI=0`).
+- **Reproducible runner:** [run_live_eval.py](../../apps/api/scripts/run_live_eval.py) verifies dataset and image SHA-256 fingerprints and performs an offline local OCR dry-run by default (zero credentials read, zero API requests). Passing `--live` requires `UNSHWN_ENABLE_LIVE_GEMINI=1` and respects `--max-requests`.
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe apps/api/scripts/run_live_eval.py --dataset eval-live-v3
+.\apps\api\.venv\Scripts\python.exe apps/api/scripts/run_live_eval.py --dataset eval-live-v2
+```
 
 ---
 
